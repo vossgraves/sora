@@ -174,7 +174,7 @@ fun SubSettingsScaffold(
                 .fillMaxWidth()
                 .height(totalHeaderHeight)
                 .align(Alignment.TopCenter)
-                .graphicsLayer { alpha = (scrollState.value / hazeRangePx).coerceIn(0f, 1f) }
+                .graphicsLayer { alpha = collapseProgress }
         ) {
             glass.Background(
                 maxBlurRadius = { 40f * collapseProgress },

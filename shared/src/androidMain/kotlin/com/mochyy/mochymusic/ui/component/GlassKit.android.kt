@@ -46,46 +46,6 @@ import com.mochyy.mochymusic.constants.BlurQuality
 import com.mochyy.mochymusic.constants.DisableBlurKey
 import com.mochyy.mochymusic.utils.rememberPreference
 
-@Stable
-class GlassState {
-    /**
-     * The backdrop render node, deliberately typed [Any].
-     *
-     * `android.graphics.RenderNode` is API 29. Naming it in a property type puts it into this
-     * class's accessor signatures, so ART has to resolve it as soon as an accessor is reached -
-     * on Android 8 and 9 that is a `NoClassDefFoundError`, even though every real *use* of the
-     * node is already version-guarded. Since the glass system backs the nav pill, the player and
-     * most screens, that turns into crashes all over the app on older devices.
-     *
-     * Every touch goes through the guarded helpers below, which cast internally.
-     */
-    var renderNode by mutableStateOf<Any?>(null)
-    var rootPosition by mutableStateOf(Offset.Zero)
-    // bumped whenever glassRoot records a fresh display list so fallback gl surfaces skip idle captures
-    internal var drawGeneration: Long = 0L
-    // count of active api 29-30 fallback glass readers; api 29-30 skips recording when zero
-    internal val fallbackReaders = mutableIntStateOf(0)
-
-    internal fun addFallbackReader() {
-        fallbackReaders.intValue++
-    }
-
-    internal fun removeFallbackReader() {
-        fallbackReaders.intValue = (fallbackReaders.intValue - 1).coerceAtLeast(0)
-    }
-
-    // drops the recorded screen display list when the window hides so gpu textures can be reclaimed
-    fun discard() {
-        val node = renderNode ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) glassNodeDiscard(node)
-    }
-}
-
-@RequiresApi(Build.VERSION_CODES.Q)
-private fun glassNodeDiscard(node: Any) {
-    (node as RenderNode).discardDisplayList()
-}
-
 /*
  * RenderNode helpers. Each is annotated so it is only ever entered above the API level that
  * defines the class, which keeps the reference out of any method reachable on older devices.
@@ -95,25 +55,25 @@ private fun glassNodeDiscard(node: Any) {
 internal fun glassNodeFor(existing: Any?, width: Int, height: Int): Any =
     (existing as? RenderNode ?: RenderNode("GlassRoot")).apply { setPosition(0, 0, width, height) }
 
-@RequiresApi(Build.VERSION_CODES.Q)
-internal fun glassNodeHasContent(node: Any): Boolean = (node as RenderNode).hasDisplayList()
+@RequiresApi(Build.VERSION_CODES.S)
+fun glassNodeHasContent(node: Any): Boolean = (node as RenderNode).hasDisplayList()
 
-@RequiresApi(Build.VERSION_CODES.Q)
+@RequiresApi(Build.VERSION_CODES.S)
 internal fun glassNodeBeginRecording(node: Any): android.graphics.Canvas = (node as RenderNode).beginRecording()
 
-@RequiresApi(Build.VERSION_CODES.Q)
+@RequiresApi(Build.VERSION_CODES.S)
 internal fun glassNodeEndRecording(node: Any) {
     (node as RenderNode).endRecording()
 }
 
-@RequiresApi(Build.VERSION_CODES.Q)
-internal fun glassNodeWidth(node: Any): Int = (node as RenderNode).width
+@RequiresApi(Build.VERSION_CODES.S)
+fun glassNodeWidth(node: Any): Int = (node as RenderNode).width
 
-@RequiresApi(Build.VERSION_CODES.Q)
-internal fun glassNodeHeight(node: Any): Int = (node as RenderNode).height
+@RequiresApi(Build.VERSION_CODES.S)
+fun glassNodeHeight(node: Any): Int = (node as RenderNode).height
 
-@RequiresApi(Build.VERSION_CODES.Q)
-internal fun android.graphics.Canvas.drawGlassNode(node: Any) {
+@RequiresApi(Build.VERSION_CODES.S)
+fun android.graphics.Canvas.drawGlassNode(node: Any) {
     drawRenderNode(node as RenderNode)
 }
 
@@ -182,21 +142,16 @@ actual fun Modifier.glassRoot(state: GlassState, isActive: () -> Boolean): Modif
 
         onDrawWithContent {
             val drawContextCanvas = drawContext.canvas
-            val recordForApi = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ||
-                (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && state.fallbackReaders.intValue > 0)
 
-            if (node != null && recordForApi && isActive() && drawContextCanvas.nativeCanvas.isHardwareAccelerated) {
+            if (node != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && isActive()) {
                 val nativeCanvas = glassNodeBeginRecording(node)
                 val composeCanvas = Canvas(nativeCanvas)
 
                 drawContext.canvas = composeCanvas
-                try {
-                    drawContent()
-                } finally {
-                    drawContext.canvas = drawContextCanvas
-                    glassNodeEndRecording(node)
-                }
-                state.drawGeneration++
+                drawContent()
+
+                drawContext.canvas = drawContextCanvas
+                glassNodeEndRecording(node)
 
                 if (glassNodeHasContent(node)) {
                     drawIntoCanvas { it.nativeCanvas.drawGlassNode(node) }
@@ -480,25 +435,6 @@ actual fun ProgressiveGlassBackground(
                 tileMode = GlassTileMode.Clamp,
                 // blurred from what's really past the edge, so the hard edge doesn't smear into a glow
                 bleed = true,
-                fallbackBlur = fallbackBlur,
-                modifier = Modifier.fillMaxSize(),
-            )
-        }
-        return
-    }
-    // android 10-11 opt-in module progressive blur runs in one kawase + ramp pass instead of stacking 5 layers
-    if (fallbackBlur && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-        val fade = 1f / steps.coerceAtLeast(1)
-        Box(modifier = modifier) {
-            GlassPillBackground(
-                state = state,
-                blurRadius = maxBlurRadius,
-                tint = tint,
-                foundationColor = foundationColor,
-                progressive = direction,
-                fallbackBlur = true,
-                fallbackMaskMode = if (direction == BlurDirection.TopToBottom) 1 else 2,
-                fallbackMaskParam = fade,
                 modifier = Modifier.fillMaxSize(),
             )
         }

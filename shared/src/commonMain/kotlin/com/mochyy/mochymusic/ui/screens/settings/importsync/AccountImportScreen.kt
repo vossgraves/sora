@@ -14,7 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,7 +30,6 @@ import com.mochyy.mochymusic.constants.YtmSyncKey
 import com.mochyy.mochymusic.importer.ResyncStart
 import com.mochyy.mochymusic.importer.account.AccountImportState
 import com.mochyy.mochymusic.importer.account.AccountService
-import com.mochyy.mochymusic.importer.account.SPOTIFY_TOKEN_HEADER
 import com.mochyy.mochymusic.shared.resources.Res
 import com.mochyy.mochymusic.shared.resources.account
 import com.mochyy.mochymusic.shared.resources.account_import_btn_multiple
@@ -74,13 +72,10 @@ import com.mochyy.mochymusic.shared.resources.refresh
 import com.mochyy.mochymusic.shared.resources.yt_login_signed_in_as
 import com.mochyy.mochymusic.shared.resources.yt_sync_sign_in_title
 import com.mochyy.mochymusic.ui.component.DefaultDialog
-import com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState
-import com.mochyy.mochymusic.ui.component.PopupSheetHandle
 import com.mochyy.mochymusic.ui.component.SettingsGroup
 import com.mochyy.mochymusic.ui.component.SettingsGroupStyle
 import com.mochyy.mochymusic.ui.component.SettingsItem
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
-import com.mochyy.mochymusic.ui.screens.setup.onboarding.ProviderSquircle
 import com.mochyy.mochymusic.utils.rememberPreference
 import com.mochyy.mochymusic.viewmodels.AccountImportViewModel
 import com.mochyy.mochymusic.viewmodels.ImportSyncViewModel
@@ -184,14 +179,6 @@ fun AccountImportScreen(
                 )
             }
         }
-    }
-    // leaving the page takes its sign-in sheet with it
-    DisposableEffect(Unit) {
-        onDispose {
-            pageAlive.set(false)
-            signInSheet?.dismiss()
-        }
-    }
 
         else -> {
             SubSettingsScaffold(
@@ -302,123 +289,19 @@ fun AccountImportScreen(
                                 onPasteLink = { askingForLink = true },
                             )
                         } else {
-                            stringResource(R.string.account_import_signin_subtitle, service.label)
-                        },
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-            }
-
-            AccountImportState.NeedsYouTubeSignIn -> {
-                ImportInfoCard {
-                    Text(
-                        stringResource(R.string.account_import_ytm_needs_signin),
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                }
-                Spacer(Modifier.height(16.dp))
-                SettingsGroup(
-                    style = SettingsGroupStyle.Grouped,
-                    items =
-                        listOf(
-                            SettingsItem(
-                                title = { Text(stringResource(R.string.yt_sync_sign_in_title)) },
-                                icon = painterResource(R.drawable.login),
-                                iconShape = CircleShape,
-                                onClick = { overlay.showYouTubeSignInSheet() },
-                            ),
-                        ),
-                )
-            }
-
-            is AccountImportState.Loading -> {
-                BusyCard(current.label, fraction = null)
-            }
-
-            is AccountImportState.Reading -> {
-                BusyCard(
-                    label =
-                        "${current.label} " +
-                            stringResource(
-                                R.string.account_import_reading_count,
-                                current.done + 1,
-                                current.total,
-                            ),
-                    fraction = current.done.toFloat() / current.total.coerceAtLeast(1),
-                )
-                Spacer(Modifier.height(16.dp))
-                SettingsGroup(
-                    style = SettingsGroupStyle.Grouped,
-                    items =
-                        listOf(
-                            SettingsItem(
-                                title = { Text(stringResource(R.string.account_import_stop)) },
-                                icon = painterResource(R.drawable.close),
-                                iconShape = CircleShape,
-                                onClick = viewModel::cancelReading,
-                            ),
-                        ),
-                )
-            }
-
-            is AccountImportState.Failed -> {
-                ImportInfoCard {
-                    Text(current.message, style = MaterialTheme.typography.bodyLarge)
-                }
-                Spacer(Modifier.height(16.dp))
-                SettingsGroup(
-                    style = SettingsGroupStyle.Grouped,
-                    items =
-                        buildList {
-                            if (!current.signedOut) {
-                                add(
-                                    SettingsItem(
-                                        title = { Text(stringResource(R.string.account_import_try_again)) },
-                                        icon = painterResource(R.drawable.refresh),
-                                        iconShape = CircleShape,
-                                        onClick = viewModel::retry,
-                                    ),
-                                )
-                            }
-                            add(
-                                SettingsItem(
-                                    title = { Text(stringResource(R.string.account_import_signin_again)) },
-                                    icon = painterResource(R.drawable.login),
-                                    iconShape = CircleShape,
-                                    onClick = {
-                                        if (service == AccountService.YOUTUBE_MUSIC) {
-                                            overlay.showYouTubeSignInSheet()
-                                        } else {
-                                            signInAgain()
-                                        }
-                                    },
-                                ),
+                            ChoosingContent(
+                                service = service,
+                                state = current,
+                                onToggle = viewModel::toggle,
+                                onSelectAll = viewModel::selectAll,
+                                onSelectNone = viewModel::selectNone,
+                                onImport = viewModel::readSelected,
+                                onSwitchAccount = {
+                                    if (service == AccountService.YOUTUBE_MUSIC) navController.navigate(YouTubeSyncRoute) else signInAgain()
+                                },
                             )
-                        },
-                )
-            }
-
-            is AccountImportState.Choosing -> {
-                if (current.pickingFor != null) {
-                    PickForResyncContent(
-                        service = service,
-                        state = current,
-                        name = current.pickingFor,
-                        onPick = viewModel::pickForResync,
-                        onPasteLink = { askingForLink = true },
-                    )
-                } else {
-                    ChoosingContent(
-                        service = service,
-                        state = current,
-                        onToggle = viewModel::toggle,
-                        onSelectAll = viewModel::selectAll,
-                        onSelectNone = viewModel::selectNone,
-                        onImport = viewModel::readSelected,
-                        onSwitchAccount = {
-                            if (service == AccountService.YOUTUBE_MUSIC) navController.navigate(YouTubeSyncRoute) else signInAgain()
-                        },
-                    )
+                        }
+                    }
                 }
             }
         }

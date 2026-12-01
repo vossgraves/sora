@@ -10,14 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** the exporter's own status as a step, so every page that shows an export reads it the same way */
-internal fun TransferExportStatus.asStep(): TransferStep = when (this) {
-    TransferExportStatus.Idle -> TransferStep.Idle
-    is TransferExportStatus.Working -> TransferStep.Working(progress)
-    TransferExportStatus.Done -> TransferStep.Done
-    is TransferExportStatus.Failed -> TransferStep.Failed(message)
-}
-
 /** exporting everything to one zip and bringing a zip back in, for onboarding and the storage page */
 class TransferViewModel(
     private val platform: TransferPlatform,
