@@ -28,6 +28,7 @@ import com.mochyy.mochymusic.db.entities.SearchHistory
 import com.mochyy.mochymusic.db.entities.SetVideoIdEntity
 import com.mochyy.mochymusic.db.entities.SongAlbumMap
 import com.mochyy.mochymusic.db.entities.SongArtistMap
+import com.mochyy.mochymusic.db.entities.PlaylistTransition
 import com.mochyy.mochymusic.db.entities.SongEdit
 import com.mochyy.mochymusic.db.entities.SongEntity
 import com.mochyy.mochymusic.db.entities.SortedSongAlbumMap
@@ -64,6 +65,7 @@ import com.mochyy.mochymusic.db.entities.SpeedDialItem
         ImportedPlaylist::class,
         ImportedPlaylistTrack::class,
         SongEdit::class,
+        PlaylistTransition::class,
     ],
     views = [
         SortedSongArtistMap::class,

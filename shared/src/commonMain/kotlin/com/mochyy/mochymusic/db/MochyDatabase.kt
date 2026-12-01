@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 // bump this with every schema change and add its migration to AllMigrations (Android) and SharedMigrations
 // (desktop and iOS, nonAndroidMain); the import checks old exports against it too.
 // Both InternalDatabase classes (app/ for Android, nonAndroidMain for desktop and iOS) read it.
-const val MusicDatabaseVersion = 46
+const val MusicDatabaseVersion = 47
 
 // The music database as shared code sees it, on every platform. Android's InternalDatabase (app/) and
 // the desktop and iOS InternalDatabase (nonAndroidMain) both implement it, so shared code never names

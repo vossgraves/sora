@@ -58,3 +58,17 @@ enum class AccountService(
         fun fromRoute(route: String?): AccountService? = entries.firstOrNull { it.route == route }
     }
 }
+data class RemotePlaylist(
+    val id: String,
+    val name: String,
+    val trackCount: Int?,
+    val subtitle: String? = null,
+    /** Goes into Liked songs instead of becoming a playlist. */
+    val isLiked: Boolean = false,
+    /**
+     * The account's whole song library rather than a playlist: goes into the Library's Songs (and
+     * Artists, Albums) as songs, not into a playlist named after the service.
+     */
+    val isLibrary: Boolean = false,
+    val coverUrl: String? = null,
+)

@@ -74,5 +74,5 @@ data class PlaylistTransition(
     val inVoiceLevel: Float = 1f,
     val inBassLevel: Float = 1f,
     val inInstrumentLevel: Float = 1f,
-    val updatedAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = kotlin.time.Clock.System.now().toEpochMilliseconds(),
 )

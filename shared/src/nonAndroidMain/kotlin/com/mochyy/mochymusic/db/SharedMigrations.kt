@@ -25,4 +25,23 @@ internal val SharedMigrations: Array<Migration> = arrayOf(
             connection.execSQL("ALTER TABLE `artist` ADD COLUMN `blockedAt` INTEGER DEFAULT NULL")
         }
     },
+    // Mix It: the per-playlist switch, its fallback mode, and the user-crafted transitions
+    object : Migration(46, 47) {
+        override fun migrate(connection: SQLiteConnection) {
+            connection.execSQL("ALTER TABLE `playlist` ADD COLUMN `mixItEnabled` INTEGER NOT NULL DEFAULT 0")
+            connection.execSQL("ALTER TABLE `playlist` ADD COLUMN `mixItFallback` TEXT")
+            connection.execSQL(
+                "CREATE TABLE IF NOT EXISTS `playlist_transition` (`playlistId` TEXT NOT NULL, `fromSongId` TEXT NOT NULL, " +
+                    "`toSongId` TEXT NOT NULL, `outStartMs` INTEGER NOT NULL, `inStartMs` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, " +
+                    "`outEffect` TEXT NOT NULL, `inEffect` TEXT NOT NULL, `outFadeStart` REAL NOT NULL, `outFadeEnd` REAL NOT NULL, " +
+                    "`inFadeStart` REAL NOT NULL, `inFadeEnd` REAL NOT NULL, `beatMatchMode` TEXT NOT NULL, `snapToBeat` INTEGER NOT NULL, " +
+                    "`bassSwap` INTEGER NOT NULL, `swapFrac` REAL NOT NULL, `beatNudgeMs` INTEGER NOT NULL, `customSpeedRatio` REAL NOT NULL, " +
+                    "`presetName` TEXT, `outVoiceLevel` REAL NOT NULL, `outBassLevel` REAL NOT NULL, `outInstrumentLevel` REAL NOT NULL, " +
+                    "`inVoiceLevel` REAL NOT NULL, `inBassLevel` REAL NOT NULL, `inInstrumentLevel` REAL NOT NULL, `updatedAt` INTEGER NOT NULL, " +
+                    "PRIMARY KEY(`playlistId`, `fromSongId`, `toSongId`), " +
+                    "FOREIGN KEY(`playlistId`) REFERENCES `playlist`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
+            connection.execSQL("CREATE INDEX IF NOT EXISTS `index_playlist_transition_playlistId` ON `playlist_transition` (`playlistId`)")
+        }
+    },
 )

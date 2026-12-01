@@ -8,17 +8,6 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
 
-data class RemotePlaylist(
-    val id: String,
-    val name: String,
-    val trackCount: Int?,
-    val subtitle: String? = null,
-    // goes into liked songs instead of becoming a playlist
-    val isLiked: Boolean = false,
-    // the account's whole song library rather than a playlist, goes straight into library songs
-    val isLibrary: Boolean = false,
-    val coverUrl: String? = null,
-)
 
 // matches a playlist by name for a re-sync without a saved id, trying without a duplicate suffix too
 internal fun List<RemotePlaylist>.named(name: String): RemotePlaylist? {

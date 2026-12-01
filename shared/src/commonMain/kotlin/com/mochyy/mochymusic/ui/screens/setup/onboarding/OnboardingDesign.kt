@@ -75,9 +75,6 @@ object Onb {
     val TopClearance = 52.dp
 }
 
-/** what went wrong, soft enough to sit on the dark pages */
-internal val OnbError = Color(0xFFFF8A80)
-
 /** title tracking as tight as home's headings, the old looser values made them read wider than the text around them */
 val OnbTitleTracking = (-0.04).em
 internal val OnbSubtitleTracking = (-0.035).em
@@ -187,8 +184,7 @@ fun OnbButton(
                 val s = if (pressed && enabled) 0.97f else 1f
                 scaleX = s
                 scaleY = s
-                // a button that can't be pressed yet sinks well back into the page, so it never reads as ready
-                alpha = if (enabled) 1f else 0.25f
+                alpha = if (enabled) 1f else 0.45f
             }
             .clip(CircleShape)
             .background(if (style == OnbButtonStyle.Primary) Onb.ButtonPrimary else Onb.ButtonSecondary)
@@ -272,6 +268,30 @@ internal fun OnbCard(
             ),
     ) {
         content()
+    }
+}
+
+/** big circle glyph, a title and a line of detail, used for import, import and sync, import from backup */
+@Composable
+internal fun OnbChoiceCard(
+    icon: Painter,
+    title: String,
+    description: String,
+    onClick: () -> Unit,
+) {
+    OnbCard(modifier = Modifier.fillMaxWidth(), onClick = onClick) {
+        Row(
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            PageBadge(icon = icon, size = 56.dp)
+            Spacer(Modifier.width(18.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
+                Text(description, color = Onb.Subtitle, fontSize = 12.sp, lineHeight = 15.sp)
+            }
+        }
     }
 }
 

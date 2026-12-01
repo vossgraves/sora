@@ -72,6 +72,7 @@ const val ImportProvidersRoute = "import_providers"
 const val ImportTuneMyMusicRoute = "import_tunemymusic"
 const val ImportProgressRoute = "import_progress"
 const val YouTubeSyncRoute = "youtube_sync"
+const val YouTubeLoginRoute = "youtube_login"
 
 @Composable
 fun rememberYouTubeSignedIn(): Boolean {
