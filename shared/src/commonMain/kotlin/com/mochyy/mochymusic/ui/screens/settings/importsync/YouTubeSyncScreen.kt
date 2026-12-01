@@ -1,5 +1,11 @@
 package com.mochyy.mochymusic.ui.screens.settings.importsync
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import com.mochyy.mochymusic.shared.resources.Res
 import com.mochyy.mochymusic.shared.resources.account
 import com.mochyy.mochymusic.shared.resources.cloud
@@ -69,6 +75,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +85,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -111,6 +119,7 @@ fun YouTubeSyncScreen(
     viewModel: ImportSyncViewModel = koinViewModel(),
 ) {
     val signedIn = rememberYouTubeSignedIn()
+    val overlay = com.mochyy.mochymusic.ui.component.LocalZoomOutOverlayState.current
     val accountName by rememberPreference(AccountNameKey, "")
     val accountEmail by rememberPreference(AccountEmailKey, "")
     val (autoSync, onAutoSyncChange) = rememberPreference(YtmSyncKey, true)
@@ -119,6 +128,12 @@ fun YouTubeSyncScreen(
     val (pullHistory, onPullHistoryChange) = rememberPreference(YtPullHistoryKey, false)
     val (excludeImports, onExcludeImportsChange) = rememberPreference(YtExcludeImportsKey, false)
     val state by viewModel.youTubeState.collectAsState()
+
+    // the Muzo account rides under the YouTube Music one: one row that expands into its options
+    val (_, muzoLabel) = rememberMuzoRowStatus()
+    val muzoToken by rememberPreference(com.mochyy.mochymusic.muzo.MuzoAuthToken, "")
+    val muzoSignedIn = com.mochyy.mochymusic.muzo.MuzoSession.accessFor(muzoToken) == com.mochyy.mochymusic.muzo.MuzoAccess.SignedIn
+    var muzoExpanded by rememberSaveable { mutableStateOf(com.mochyy.mochymusic.muzo.MuzoSession.takeSignInRequest()) }
 
     var confirmSignOut by remember { mutableStateOf(false) }
     var confirmUpload by remember { mutableStateOf(false) }
@@ -153,7 +168,7 @@ fun YouTubeSyncScreen(
                             descriptionText = stringResource(Res.string.yt_sync_sign_in_desc),
                             icon = painterResource(Res.drawable.login),
                             iconShape = CircleShape,
-                            onClick = { navController.navigate(YouTubeLoginRoute) },
+                            onClick = { overlay.showYouTubeSignInSheet() },
                         )
                     },
                     SettingsItem(
@@ -165,6 +180,18 @@ fun YouTubeSyncScreen(
                     ),
                 ),
         )
+
+        // everything the Muzo back end's auth reference documents, on the panel the row opens
+        AnimatedVisibility(
+            visible = muzoExpanded,
+            enter = expandVertically(animationSpec = tween(300)) + fadeIn(animationSpec = tween(300)),
+            exit = shrinkVertically(animationSpec = tween(300)) + fadeOut(animationSpec = tween(300)),
+        ) {
+            androidx.compose.foundation.layout.Column {
+                Spacer(Modifier.height(12.dp))
+                ImportInfoCard { MuzoLoginPanel() }
+            }
+        }
 
         Spacer(Modifier.height(16.dp))
 

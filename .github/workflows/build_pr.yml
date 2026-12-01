@@ -29,6 +29,34 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
 
+      # the heavy Android build was dying with a runner shutdown signal when the runner disk
+      # filled; nothing here needs the preinstalled language toolchains, browsers, cloud
+      # CLIs or emulator images, so they go first
+      - name: Free runner disk space
+        run: |
+          df -h / | sed 's/^/[disk] before /'
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghcup /usr/local/share/boost \
+            /usr/local/lib/android/sdk/system-images /usr/local/lib/android/sdk/emulator 2>/dev/null || true
+          sudo apt-get remove -y --purge google-chrome-stable google-cloud-cli azure-cli 2>/dev/null || true
+          sudo docker image prune -af >/dev/null 2>&1 || true
+          sudo apt-get clean
+          df -h / | sed 's/^/[disk] after  /'
+
+      # this pool's runners hand the build ~7 GB of RAM; the build's kotlin compile and R8
+      # genuinely need more, and without swap the kernel's OOM kill lands on the runner
+      # agent itself (every "shutdown signal" death). 10G of swap turns the heavy phases
+      # into slow-but-fatal-free paging instead of a dead job
+      - name: Add swap space
+        run: |
+          sudo swapoff /swapfile 2>/dev/null || true
+          sudo rm -f /swapfile
+          sudo fallocate -l 10G /swapfile
+          sudo chmod 600 /swapfile
+          sudo mkswap /swapfile
+          sudo swapon /swapfile
+          free -h | sed 's/^/[swap] /'
+          swapon --show | sed 's/^/[swap] /'
+
       - name: Generate debug.keystore if not exists
         run: |
           mkdir -p ~/.android
@@ -45,7 +73,16 @@ jobs:
           fi
 
       - name: Build and Lint Universal FOSS Debug APK
-        run: ./gradlew --console=plain assembleUniversalFossDebug :app:lintUniversalFossDebug --warning-mode summary
+        run: |
+          ( while true; do echo "[watch] $(date -u +%H:%M:%S) disk $(df / | awk 'NR==2{print $5}') mem_available $(free -m | awk 'NR==2{print $7}')M"; sleep 30; done ) &
+          DISKWATCH=$!
+          trap 'kill $DISKWATCH 2>/dev/null || true' EXIT
+          # 4G heap is the proven compile size on these 7.7G runners; lint pages through the
+          # 10G swap during its peak instead of OOM-killing the agent
+          ./gradlew \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g -XX:+UseParallelGC" \
+            -Dkotlin.compiler.execution.strategy=in-process \
+            --console=plain assembleUniversalFossDebug :app:lintUniversalFossDebug --warning-mode summary
         env:
           GITHUB_EVENT_NAME: ${{ github.event_name }}
           PULL_REQUEST: "true"

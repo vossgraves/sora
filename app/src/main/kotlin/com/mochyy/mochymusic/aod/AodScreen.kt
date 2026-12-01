@@ -76,9 +76,11 @@ fun AodScreen(
     onPlayPause: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
+    forceOn: Boolean = false,
 ) {
     val context = LocalContext.current
-    val enabled by rememberPreference(AodEnabledKey, false)
+    val enabledPref by rememberPreference(AodEnabledKey, false)
+    val enabled = forceOn || enabledPref
     val showThumbnail by rememberPreference(AodShowThumbnailKey, true)
     val showArtist by rememberPreference(AodShowArtistKey, true)
     val showAlbum by rememberPreference(AodShowAlbumKey, false)

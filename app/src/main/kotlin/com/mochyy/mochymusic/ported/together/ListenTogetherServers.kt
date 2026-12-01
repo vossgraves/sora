@@ -9,11 +9,9 @@
  * vivi-music's listentogether.ListenTogetherServers (GPL-3.0), plus the
  * Metrolist project's community server (metrolistgroup/metrolist, GPL-3.0).
  *
- * PORT-NOTE (Neiro): the retired vivi server (ViviMusic Sync Server,
- * wss://vivimusic-listen-together.onrender.com) is back on the list as a live
- * entry alongside Hugging Face Sync and The Meowery, per the owner's server
- * picker screenshots — so it serves /listen invite links again and no longer
- * needs a separate retired-host fallback.
+ * PORT-NOTE (sora): the ViviMusic Sync Server (wss://vivimusic-listen-together.onrender.com)
+ * no longer answers (Render "no-server"), so it is off the list. A saved copy of its URL falls
+ * back to the default server, and its old /listen invite links still open the app.
  */
 
 
@@ -53,12 +51,6 @@ object ListenTogetherServers {
             "operator": "VIVIDH"
           },
           {
-            "name": "ViviMusic Sync Server",
-            "url": "wss://vivimusic-listen-together.onrender.com",
-            "location": "USA",
-            "operator": "Vividh"
-          },
-          {
             "name": "The Meowery",
             "url": "wss://metroserverx.meowery.eu/ws",
             "location": "Poland",
@@ -79,6 +71,13 @@ object ListenTogetherServers {
 
     fun findByUrl(url: String): ListenTogetherServer? = servers.firstOrNull { it.url == url }
 
+    private val retiredUrls = setOf("wss://vivimusic-listen-together.onrender.com")
+
+    private val retiredInviteHosts = setOf("vivimusic-listen-together.onrender.com")
+
+    fun migrateSavedUrl(saved: String): String =
+        if (saved.trim().trimEnd('/').lowercase() in retiredUrls) defaultServerUrl else saved
+
     /** Host part of a server URL, e.g. `wss://host/ws` -> `host`. */
     fun hostOf(url: String): String? =
         url
@@ -98,7 +97,7 @@ object ListenTogetherServers {
         val server = findByUrl(serverUrl)?.takeIf { it.protocol == ListenTogetherProtocol.JSON }
         return server?.let { hostOf(it.url) }
             ?: hostOf(defaultServerUrl)
-            ?: "vivimusic-listen-together.onrender.com"
+            ?: "devilmi-vivi-music-listen-together.hf.space"
     }
 
     /** Hosts whose `https://<host>/listen?code=` links open the app. */
@@ -106,7 +105,7 @@ object ListenTogetherServers {
         servers
             .filter { it.protocol == ListenTogetherProtocol.JSON }
             .mapNotNull { hostOf(it.url) }
-            .toSet()
+            .toSet() + retiredInviteHosts
     }
 
     fun isInviteHost(host: String?): Boolean = host != null && host.lowercase() in inviteHosts

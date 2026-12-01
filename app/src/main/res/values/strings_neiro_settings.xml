@@ -32,7 +32,7 @@
     <string name="square_video_thumbnails">Square video thumbnails</string>
     <string name="square_video_thumbnails_desc">Show music videos as squares everywhere, including the player</string>
     <string name="navigation_bar_dimensions">Dimensions</string>
-    <string name="navigation_bar_dimensions_footer">The bar\'s own geometry, drawn on the standard bar and the Liquid Glass bar alike.</string>
+    <string name="navigation_bar_dimensions_footer">The bar\'s own geometry, drawn on the standard bar and the blur bar alike.</string>
     <string name="navigation_bar_width">Width</string>
     <string name="navigation_bar_height">Height</string>
     <string name="navigation_bar_opacity">Opacity</string>
@@ -46,7 +46,7 @@
     <string name="navigation_bar_glass_glow_intensity">Glass glow intensity</string>
     <string name="navigation_bar_glass_glow_intensity_desc">Scales the rim light and sheen strength of the navigation bar. 100% is the default look.</string>
     <string name="navigation_bar_settings_title">Navigation bar</string>
-    <string name="navigation_bar_footer">The standard bar\'s own settings. The liquid glass bar, while Liquid Glass is on, carries its own shape.</string>
+    <string name="navigation_bar_footer">The standard bar\'s own settings. The blur bar, while blur is on, carries its own shape.</string>
     <string name="navigation_bar_labels">Show labels</string>
     <string name="navigation_bar_labels_subtitle">The name under each tab\'s glyph</string>
     <string name="navigation_bar_general">General</string>

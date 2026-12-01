@@ -175,3 +175,9 @@
 -dontwarn net.engio.mbassy.**
 # smbj itself is reached only from SmbLibrary/SmbDataSource, R8 shrinks the rest
 -keep class com.hierynomus.smbj.** { *; }
+
+# TDLib (Telegram): the downloaded libtdjni.so binds to these classes and fields by name
+-keep class org.drinkless.tdlib.** { *; }
+-dontwarn org.drinkless.tdlib.**
+-keep class kotlinx.telegram.core.** { *; }
+-dontwarn kotlinx.telegram.core.**

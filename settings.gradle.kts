@@ -52,12 +52,15 @@ include(":providers:wikipedia")
 
 // source modules built into mochy, the api every module is written against, and the bridge to a module that brings its own code in a zip
 include(":modules:api")
+include(":modules:tdlib")
 include(":modules:bridge")
 include(":modules:applemusic")
 include(":modules:monochrome")
 include(":modules:jiosaavn")
 // the ArchiveTune fork's sources, ported as built-in modules
 include(":modules:qobuz")
+include(":modules:pool")
+include(":modules:tidal")
 include(":modules:deezer")
 include(":modules:soundcloud")
 // the Spotify web player client, ported from Stopify

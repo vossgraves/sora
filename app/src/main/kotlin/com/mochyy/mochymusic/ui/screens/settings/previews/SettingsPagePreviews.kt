@@ -444,26 +444,6 @@ internal fun BoxScope.YouTubeSyncPreview() = PreviewCanvas { t ->
 }
 
 @Composable
-internal fun BoxScope.ListenTogetherPreview() = PreviewCanvas { t ->
-    val y = size.height * 0.44f
-    val r = size.width * 0.12f
-    val a = Offset(size.width * 0.2f, y)
-    val b = Offset(size.width * 0.8f, y)
-    drawCircle(ArtFill, r, a)
-    drawCircle(ArtFill, r, b)
-    val from = a.x + r + 6f
-    val to = b.x - r - 6f
-    val n = 9
-    for (i in 0 until n) {
-        val x = from + (to - from) * i / (n - 1)
-        val h = size.height * (0.04f + 0.08f * (0.5f + 0.5f * wave(t, 2.4f, i / n.toFloat())))
-        drawLine(Ink, Offset(x, y - h), Offset(x, y + h), 3f, StrokeCap.Round)
-    }
-    bar(a.x - r, y + r + 10f, r * 2, 4f, Bone)
-    bar(b.x - r, y + r + 10f, r * 2, 4f, Bone)
-}
-
-@Composable
 internal fun BoxScope.DevicesPreview() = PreviewCanvas { t ->
     val c = Offset(size.width / 2f, size.height * 0.62f)
     drawRoundRect(Ink, Offset(c.x - size.width * 0.07f, c.y - size.width * 0.12f), Size(size.width * 0.14f, size.width * 0.24f), CornerRadius(5f), style = Stroke(2.5f))
@@ -471,23 +451,6 @@ internal fun BoxScope.DevicesPreview() = PreviewCanvas { t ->
         val f = phase(t + i * 0.8f, 2.4f)
         val r = size.width * (0.18f + 0.22f * f)
         drawArc(Ink.copy(alpha = 0.92f * (1f - f)), 230f, 80f, false, Offset(c.x - r, c.y - r), Size(r * 2, r * 2), style = Stroke(2.5f, cap = StrokeCap.Round))
-    }
-}
-
-@Composable
-internal fun BoxScope.SourcesPreview() = PreviewCanvas { t ->
-    val p = phase(t, 4.8f)
-    val swap = ease((p - 0.35f) / 0.3f) - ease((p - 0.8f) / 0.2f)
-    val pillH = size.height * 0.1f
-    val left = size.width * 0.14f
-    val top = size.height * 0.24f
-    val step = pillH * 1.6f
-    val order = listOf(0f, 1f, 2f)
-    order.forEachIndexed { i, base ->
-        val slot = when (i) { 0 -> base + swap; 1 -> base - swap; else -> base }
-        val y = top + slot * step
-        drawRoundRect(if (i == 0) Ink.copy(alpha = 0.35f) else BoneDim, Offset(left, y), Size(size.width * 0.72f, pillH), CornerRadius(pillH / 2f))
-        bar(left + pillH * 0.4f, y + pillH * 0.35f, size.width * (0.34f - i * 0.05f), pillH * 0.3f, if (i == 0) Ink else Bone)
     }
 }
 

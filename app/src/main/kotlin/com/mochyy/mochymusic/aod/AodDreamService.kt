@@ -1,5 +1,8 @@
 package com.mochyy.mochymusic.aod
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.ComponentName
 import android.os.Bundle
 import android.service.dreams.DreamService
@@ -69,6 +72,7 @@ class AodDreamService : DreamService() {
     private var pixelShift by mutableStateOf(0f)
 
     private var controller: MediaController? = null
+    private var pending: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -89,6 +93,21 @@ class AodDreamService : DreamService() {
                 setViewTreeLifecycleOwner(owner)
                 setViewTreeSavedStateRegistryOwner(owner)
                 setContent {
+                    val entrance = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+                    androidx.compose.runtime.LaunchedEffect(Unit) {
+                        if (com.mochyy.mochymusic.ui.utils.AppMotion.durationScale.scaleFactor == 0f) entrance.snapTo(1f)
+                        else entrance.animateTo(1f, androidx.compose.animation.core.tween(AodHandOffMs, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                    }
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier
+                            .fillMaxSize()
+                            .background(androidx.compose.ui.graphics.Color.Black)
+                            .graphicsLayer {
+                                alpha = aodFaceAlpha(entrance.value)
+                                scaleX = aodFaceScale(entrance.value)
+                                scaleY = aodFaceScale(entrance.value)
+                            },
+                    ) {
                     AodScreen(
                         metadata = metadata,
                         playing = playing,
@@ -99,6 +118,7 @@ class AodDreamService : DreamService() {
                         onPrevious = { controller?.seekToPreviousMediaItem() },
                         onNext = { controller?.seekToNextMediaItem() },
                     )
+                    }
                 }
             },
         )
@@ -116,9 +136,10 @@ class AodDreamService : DreamService() {
                 applicationContext,
                 ComponentName(applicationContext, MusicService::class.java),
             )
-            val built = runCatching {
-                MediaController.Builder(applicationContext, token).buildAsync().await()
-            }.getOrNull() ?: return@launch
+            val future = MediaController.Builder(applicationContext, token).buildAsync()
+            pending = future
+            val built = runCatching { future.await() }.getOrNull() ?: return@launch
+            pending = null
             if (!scope.isActive) {
                 built.release()
                 return@launch
@@ -193,6 +214,8 @@ class AodDreamService : DreamService() {
         owner.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
         owner.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
         scope.cancel()
+        pending?.let { MediaController.releaseFuture(it) }
+        pending = null
         controller?.release()
         controller = null
     }

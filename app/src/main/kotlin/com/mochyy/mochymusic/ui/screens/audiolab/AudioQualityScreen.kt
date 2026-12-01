@@ -201,7 +201,7 @@ fun AudioQualityScreen(navController: NavController, modules: ModulesViewModel =
                 }
             }
             LabTextAction(stringResource(R.string.aq_sources_link), R.drawable.navigate_next) {
-                navController.navigate(com.mochyy.mochymusic.ui.screens.settings.integrations.SourcesRoute)
+                navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.ModulesRoute)
             }
         }
         Footnote(stringResource(R.string.quality_download_footnote))

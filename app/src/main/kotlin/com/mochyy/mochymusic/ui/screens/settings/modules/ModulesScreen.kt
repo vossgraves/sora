@@ -75,7 +75,8 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = ko
     var sortingLooks by remember { mutableStateOf(false) }
     var sortingSources by remember { mutableStateOf(false) }
     val looks = entries.filter { it.isLookOnly }
-    val sources = entries.filter { !it.isLookOnly }
+    val effects = entries.filter { it.isEffectsOnly }
+    val sources = entries.filter { !it.isLookOnly && !it.isEffectsOnly }
     val open: (ModuleEntry) -> Unit = { navController.navigate(moduleRoute(it.id)) }
     val findMore = { overlay.showFindModulesSheet(viewModel) { id -> navController.navigate(moduleRoute(id)) } }
     val updating by viewModel.updating.collectAsState()
@@ -94,6 +95,12 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = ko
             sortingLooks = false
             sortingSources = false
         }
+        if (com.mochyy.mochymusic.modules.browser.ModuleFeed.FeedUrl.isNotBlank()) {
+            com.mochyy.mochymusic.ui.screens.settings.ModuleStoreCard(
+                onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.modules.ModuleBrowserRoute) },
+            )
+            Spacer(Modifier.height(16.dp))
+        }
         ThirdPartyCard { context.openDevUrl(ModuleDocsUrl) }
         Spacer(Modifier.height(22.dp))
         Box(Modifier.fillMaxWidth().padding(horizontal = 2.dp).height(1.dp).background(Color.White.copy(alpha = 0.28f)))
@@ -111,6 +118,16 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = ko
             DashedSlot(stringResource(R.string.modules_add_more), onClick = findMore, compact = true)
         }
 
+        // modules that only bring mixer effects; the section only shows once one is added
+        if (effects.isNotEmpty()) {
+            Spacer(Modifier.height(34.dp))
+            ModuleSectionTitle(stringResource(R.string.modules_effects), showDone = false, onDone = {})
+            ModuleList(
+                effects, onOpen = open, onRemove = { removing = it }, onReorder = {},
+                updating = updating, onUpdate = update, sorting = false, onStartSorting = {},
+            )
+        }
+
         Spacer(Modifier.height(34.dp))
         ModuleSectionTitle(
             stringResource(R.string.modules_sources), stringResource(R.string.modules_swipe_to_delete),
@@ -122,6 +139,22 @@ fun ModulesScreen(navController: NavController, viewModel: ModulesViewModel = ko
         )
         Spacer(Modifier.height(12.dp))
         DashedSlot(stringResource(R.string.modules_add_more), onClick = findMore, compact = true)
+        Spacer(Modifier.height(28.dp))
+        com.mochyy.mochymusic.ui.component.SettingsGroup(
+            title = null,
+            style = com.mochyy.mochymusic.ui.component.SettingsGroupStyle.Grouped,
+            items = listOf(
+                com.mochyy.mochymusic.ui.component.SettingsItem(
+                    title = { androidx.compose.material3.Text(stringResource(R.string.telegram_title)) },
+                    descriptionText = stringResource(R.string.telegram_desc),
+                    icon = androidx.compose.ui.res.painterResource(R.drawable.provider_telegram),
+                    iconShape = androidx.compose.foundation.shape.CircleShape,
+                    onClick = { navController.navigate(com.mochyy.mochymusic.ui.screens.settings.telegram.TelegramSettingsRoute) },
+                ),
+            ),
+        )
+        Spacer(Modifier.height(12.dp))
+        ModulesSourcesSection(navController, viewModel)
         Spacer(Modifier.height(120.dp))
     }
 

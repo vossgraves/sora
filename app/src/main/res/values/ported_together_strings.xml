@@ -63,4 +63,22 @@
     <string name="ported_listen_together_background_disconnect_note">Note: You may get disconnected if you create a room while no music is playing and then switch to another app, or if you connect to the server but remain idle without joining a room for 15 minutes.</string>
     <string name="ported_listen_together_custom_server">Use your own server</string>
     <string name="ported_listen_together_disconnected">Offline</string>
+    <string name="listen_together_chat_room_title">Room %1$s</string>
+    <plurals name="listen_together_chat_listening">
+        <item quantity="one">%1$d listening</item>
+        <item quantity="other">%1$d listening</item>
+    </plurals>
+    <string name="listen_together_chat_members">Room members</string>
+    <string name="listen_together_chat_jump_latest">Jump to latest messages</string>
+    <plurals name="listen_together_chat_new_messages">
+        <item quantity="one">%1$d new message, jump to latest</item>
+        <item quantity="other">%1$d new messages, jump to latest</item>
+    </plurals>
+    <string name="listen_together_chat_replying_to">Replying to %1$s</string>
+    <string name="listen_together_chat_today">Today</string>
+    <string name="listen_together_chat_yesterday">Yesterday</string>
+    <string name="listen_together_chat_add_emoji">Add emoji</string>
+    <string name="listen_together_chat_now_playing_by">Now playing · %1$s</string>
+    <string name="listen_together_chat_hide_nav">Hide navigation bar in chat</string>
+    <string name="listen_together_chat_hide_nav_desc">The mini player stays; the tabs step aside while you chat. Phone layouts only.</string>
 </resources>

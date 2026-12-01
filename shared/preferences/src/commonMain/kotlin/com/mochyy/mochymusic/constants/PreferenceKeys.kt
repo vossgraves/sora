@@ -19,6 +19,8 @@ val PureBlackMiniPlayerKey = booleanPreferencesKey("pureBlackMiniPlayer")
 val Enable26RecapKey = booleanPreferencesKey("enable26Recap")
 /** Opens the monthly recap even before the 3rd or with fewer than 10 songs played (Experimental). */
 val ForceMonthlyRecapKey = booleanPreferencesKey("forceMonthlyRecap")
+/** set once the recap's gesture guide has been closed, so it only shows the first time */
+val RecapHintSeenKey = booleanPreferencesKey("newRecapHintSeen")
 /** Shows Crossmix's live status and a "Test on this song" button (Experimental). */
 val CrossmixTestToolsKey = booleanPreferencesKey("crossmixTestTools")
 val MiniPlayerOutlineKey = booleanPreferencesKey("miniPlayerOutline")
@@ -291,6 +293,8 @@ val HiFiResamplerKey = booleanPreferencesKey("hiFiResampler")
 val AudioPassModeKey = stringPreferencesKey("audioPassMode")
 // lets the direct usb driver play a dac that has no volume of its own, at full scale
 val AudioPassFixedVolumeKey = booleanPreferencesKey("audioPassFixedVolume")
+// the direct usb driver's way to the dac: MOCHY (its own usbdevfs calls) or LIBUSB
+val UsbDriverKey = stringPreferencesKey("usbDriver")
 // what "turn these off" on dac's stuff switched off, as json, until "turn these back on" puts it back
 val AudioPassRestoreKey = stringPreferencesKey("audioPassRestore")
 
@@ -313,6 +317,8 @@ val DisableLoadMoreWhenRepeatAllKey = booleanPreferencesKey("disableLoadMoreWhen
 val InfiniteQueueKey = booleanPreferencesKey("infiniteQueue")
 
 val SetupCompletedKey = booleanPreferencesKey("setupCompleted")
+/** the terms of use version agreed to on the first page after the welcome */
+val AppTermsAcceptedKey = intPreferencesKey("appTermsAccepted")
 val UsernameKey = stringPreferencesKey("username")
 val ProfilePicUriKey = stringPreferencesKey("profilePicUri")
 val AutoDownloadOnLikeKey = booleanPreferencesKey("autoDownloadOnLike")
@@ -454,6 +460,9 @@ val LibreFmSessionKey = stringPreferencesKey("librefmSession")
 val LibreFmUsernameKey = stringPreferencesKey("librefmUsername")
 val EnableLibreFmScrobblingKey = booleanPreferencesKey("librefmScrobblingEnable")
 
+val ListenBrainzUsernameKey = stringPreferencesKey("listenbrainzUsername")
+val EnableListenBrainzScrobblingKey = booleanPreferencesKey("listenbrainzScrobblingEnable")
+
 /** Now Playing and loves go to every signed-in scrobbling service, not only Last.fm. */
 val LastFMUseNowPlaying = booleanPreferencesKey("lastfmUseNowPlaying")
 val LastFMUseSendLikes = booleanPreferencesKey("lastfmUseSendLikes")
@@ -535,6 +544,8 @@ val RandomizeHomeOrderKey = booleanPreferencesKey("randomizeHomeOrder")
 val AlbumCanvasEnabledKey = booleanPreferencesKey("albumCanvasEnabled")
 
 val UpdatePromptSnoozedAtKey = longPreferencesKey("update_prompt_snoozed_at")
+// when "remind me in 1 week" was ticked on the new mochy's migration sheet
+val NewMochyPromptSnoozedAtKey = longPreferencesKey("new_mochy_prompt_snoozed_at")
 
 val ShowStreamSourceToastKey = booleanPreferencesKey("show_stream_source_toast")
 /** A song a source module or Monochrome can't play falls back to YouTube, and one nothing can play is skipped. */
@@ -574,6 +585,8 @@ val VideoModeReturnStyleKey = stringPreferencesKey("videoModeReturnStyle")
 
 // the full video mode shows the whole picture with room round it, instead of zooming it to fill the screen
 val VideoModeWholeVideoKey = booleanPreferencesKey("videoModeWholeVideo")
+
+val LocalSongAutoMetadataKey = booleanPreferencesKey("local_song_auto_metadata")
 
 enum class LibraryViewType {
     LIST,
@@ -773,12 +786,23 @@ enum class PlayerStyle(
     // SpatialFlow's full player: the NOW PLAYING header, the big sleeve, the pill chips, the wavy
     // seek bar and the connected transport group
     SPATIAL_FLOW("SpatialFlow", "SpatialFlow"),
+    // the modern one: a big rounded cover in a breathing glow of its own colour, the transport in a glass bar
+    HALO("Halo", "Halo"),
+    AURORA("Aurora", "Aurora"),
+    PULSE("Pulse", "Pulse"),
+    // minimal and modular: plain black, centred, built from the parts the listener switches on and orders
+    PAPER("Paper", "Paper"),
+    // minimal and modular too: the cover's quiet tone, every part flush left in one column
+    STACK("Stack", "Stack"),
+    // the listener's own: built block by block in its editor, drawn by the module-skin renderer
+    CUSTOM("Your own", "Your own"),
     // a look module's own player, drawn from its layout; kept last so the others keep their places, and only offered while such a module is on
     MODULE("Module", "Module", PlayerStyleTraits(turnable = true));
 
     // read from the traits, so callers keep their names and a new style only fills in its traits
-    val editable: Boolean get() = traits.editor != StyleEditor.None
+    val editable: Boolean get() = traits.editor != StyleEditor.None || hasModuleEditor
     val isBedside: Boolean get() = traits.family == StyleFamily.Bedside
+    val hasModuleEditor: Boolean get() = this == HALO || this == AURORA || this == PULSE || this == PAPER || this == STACK || this == CUSTOM
 
     /** drawn by the flagship's own player (cover, controls, card), not a design of its own */
     val flagshipFamily: Boolean get() = traits.family == StyleFamily.Flagship
@@ -819,11 +843,19 @@ enum class PlayerStyle(
             listOf(FLAMINGO),
             listOf(BITCHORD),
             listOf(SPATIAL_FLOW),
+            // sora's own: the modern halo, and the two modular minimal looks stacked under one card
+            listOf(HALO, AURORA, PULSE),
+            listOf(PAPER, STACK),
+            listOf(CUSTOM),
         )
     }
 }
 
 val PlayerStyleKey = stringPreferencesKey("playerStyle")
+val CustomPlayerKey = stringPreferencesKey("customPlayerJson")
+// the Paper and Stack styles' parts, in order, as PlayerModules writes them ("cover,title,-lyrics")
+val PlayerPaperModulesKey = stringPreferencesKey("playerPaperModules")
+val PlayerStackModulesKey = stringPreferencesKey("playerStackModules")
 
 // the tv's "flagship square": the flagship with its whole cover as a rounded square
 val TvFlagshipSquareKey = booleanPreferencesKey("tvFlagshipSquare")
@@ -971,6 +1003,10 @@ val CarLyricsKey = booleanPreferencesKey("carLyrics")
 val CarOnlineRecommendationsKey = booleanPreferencesKey("carOnlineRecommendations")
 val CarOnlineVoiceSearchKey = booleanPreferencesKey("carOnlineVoiceSearch")
 val CarMeteredArtworkKey = booleanPreferencesKey("carMeteredArtwork")
+// the line being sung as the song title in the media notification and on the lock screen; off by default since other apps reading what's playing see it too
+val NotificationLyricsKey = booleanPreferencesKey("notificationLyrics")
+// the line being sung as an android 16 live update, which hyperos 4 puts on its island; off by default
+val IslandLyricsKey = booleanPreferencesKey("islandLyrics")
 // the line being sung floating over other apps in a little pill, off until turned on and allowed to draw over them
 val FloatingLyricsKey = booleanPreferencesKey("floatingLyrics")
 // where the floating lyrics pill was left on screen, in px from the top left; missing until it's first moved
@@ -1082,6 +1118,8 @@ val CanvasThumbnailAnimationKey = booleanPreferencesKey("canvasThumbnailAnimatio
 val CanvasWifiOnlyKey = booleanPreferencesKey("canvasWifiOnly")
 // animated covers play the sharpest version there is (apple's go up to 4k); off, or with data saver on, they play a lighter one
 val CanvasBestQualityKey = booleanPreferencesKey("canvasBestQuality")
+// keeps which animated cover each song has and its video on the phone, so covers seen before start at once and skip the lookups; on by default
+val KeepCanvasesKey = booleanPreferencesKey("keepCanvases")
 // which canvas sources get asked first; spotify only joins once it's turned on and signed in on its own page
 val CanvasOrderKey = stringPreferencesKey("canvasOrder")
 val SpotifyCanvasKey = booleanPreferencesKey("spotifyCanvas")
@@ -1433,45 +1471,45 @@ val AnimationSpeedKey = floatPreferencesKey("animationSpeed")
 
 // Neiro's liquid glass and acrylic, each one opt-in: the two materials exclude each other, every surface has its own switch,
 // and every tuning value only counts while its own switch is on (off, it's Neiro's default)
-val LiquidGlassEnabledKey = booleanPreferencesKey("liquidGlass")
+val GlassEnabledKey = booleanPreferencesKey("liquidGlass")
 val AcrylicBlurKey = booleanPreferencesKey("acrylicBlur")
-val LiquidGlassNavBarKey = booleanPreferencesKey("liquidGlassNavBar")
-val LiquidGlassMiniPlayerKey = booleanPreferencesKey("liquidGlassMiniPlayer")
-val LiquidGlassSlidersKey = booleanPreferencesKey("liquidGlassSliders")
-val LiquidGlassTogglesKey = booleanPreferencesKey("liquidGlassToggles")
-val LiquidGlassPerformanceKey = booleanPreferencesKey("liquidGlassPerformance")
-val LiquidGlassDepth3DKey = booleanPreferencesKey("liquidGlassDepth3D")
-val LiquidGlassChromaticAberrationKey = booleanPreferencesKey("liquidGlassChromaticAberration")
-val LiquidGlassVibrancyKey = booleanPreferencesKey("liquidGlassVibrancy")
-val LiquidGlassAdaptiveLuminanceKey = booleanPreferencesKey("liquidGlassAdaptiveLuminance")
-val LiquidGlassIntensityKey = stringPreferencesKey("liquidGlassIntensity")
-val LiquidGlassIntensityEnabledKey = booleanPreferencesKey("liquidGlassIntensityEnabled")
-val LiquidGlassRefractionHeightKey = floatPreferencesKey("liquidGlassRefractionHeight")
-val LiquidGlassRefractionHeightEnabledKey = booleanPreferencesKey("liquidGlassRefractionHeightEnabled")
-val LiquidGlassRefractionAmountKey = floatPreferencesKey("liquidGlassRefractionAmount")
-val LiquidGlassRefractionAmountEnabledKey = booleanPreferencesKey("liquidGlassRefractionAmountEnabled")
-val LiquidGlassRefractionWidthKey = floatPreferencesKey("liquidGlassRefractionWidth")
-val LiquidGlassRefractionWidthEnabledKey = booleanPreferencesKey("liquidGlassRefractionWidthEnabled")
-val LiquidGlassBlurRadiusKey = floatPreferencesKey("liquidGlassBlurRadius")
-val LiquidGlassBlurRadiusEnabledKey = booleanPreferencesKey("liquidGlassBlurRadiusEnabled")
-val LiquidGlassTintOpacityKey = floatPreferencesKey("liquidGlassTintOpacity")
-val LiquidGlassTintOpacityEnabledKey = booleanPreferencesKey("liquidGlassTintOpacityEnabled")
-val LiquidGlassShadowDepthKey = floatPreferencesKey("liquidGlassShadowDepth")
-val LiquidGlassShadowDepthEnabledKey = booleanPreferencesKey("liquidGlassShadowDepthEnabled")
-val LiquidGlassCornerRadiusKey = floatPreferencesKey("liquidGlassCornerRadius")
-val LiquidGlassCornerRadiusEnabledKey = booleanPreferencesKey("liquidGlassCornerRadiusEnabled")
-val LiquidGlassChromaticAmountKey = floatPreferencesKey("liquidGlassChromaticAmount")
-val LiquidGlassChromaticAmountEnabledKey = booleanPreferencesKey("liquidGlassChromaticAmountEnabled")
-val LiquidGlassClarityKey = floatPreferencesKey("liquidGlassClarity")
-val LiquidGlassClarityEnabledKey = booleanPreferencesKey("liquidGlassClarityEnabled")
-val LiquidGlassSaturationKey = floatPreferencesKey("liquidGlassSaturation")
-val LiquidGlassSaturationEnabledKey = booleanPreferencesKey("liquidGlassSaturationEnabled")
-val LiquidGlassRainbowKey = floatPreferencesKey("liquidGlassRainbow")
-val LiquidGlassRainbowEnabledKey = booleanPreferencesKey("liquidGlassRainbowEnabled")
-val LiquidGlassRimKey = floatPreferencesKey("liquidGlassRim")
-val LiquidGlassRimEnabledKey = booleanPreferencesKey("liquidGlassRimEnabled")
-val LiquidGlassQualityKey = floatPreferencesKey("liquidGlassQuality")
-val LiquidGlassQualityEnabledKey = booleanPreferencesKey("liquidGlassQualityEnabled")
+val GlassNavBarKey = booleanPreferencesKey("liquidGlassNavBar")
+val GlassMiniPlayerKey = booleanPreferencesKey("liquidGlassMiniPlayer")
+val GlassSlidersKey = booleanPreferencesKey("liquidGlassSliders")
+val GlassTogglesKey = booleanPreferencesKey("liquidGlassToggles")
+val GlassPerformanceKey = booleanPreferencesKey("liquidGlassPerformance")
+val GlassDepth3DKey = booleanPreferencesKey("liquidGlassDepth3D")
+val GlassChromaticAberrationKey = booleanPreferencesKey("liquidGlassChromaticAberration")
+val GlassVibrancyKey = booleanPreferencesKey("liquidGlassVibrancy")
+val GlassAdaptiveLuminanceKey = booleanPreferencesKey("liquidGlassAdaptiveLuminance")
+val GlassIntensityKey = stringPreferencesKey("liquidGlassIntensity")
+val GlassIntensityEnabledKey = booleanPreferencesKey("liquidGlassIntensityEnabled")
+val GlassRefractionHeightKey = floatPreferencesKey("liquidGlassRefractionHeight")
+val GlassRefractionHeightEnabledKey = booleanPreferencesKey("liquidGlassRefractionHeightEnabled")
+val GlassRefractionAmountKey = floatPreferencesKey("liquidGlassRefractionAmount")
+val GlassRefractionAmountEnabledKey = booleanPreferencesKey("liquidGlassRefractionAmountEnabled")
+val GlassRefractionWidthKey = floatPreferencesKey("liquidGlassRefractionWidth")
+val GlassRefractionWidthEnabledKey = booleanPreferencesKey("liquidGlassRefractionWidthEnabled")
+val GlassBlurRadiusKey = floatPreferencesKey("liquidGlassBlurRadius")
+val GlassBlurRadiusEnabledKey = booleanPreferencesKey("liquidGlassBlurRadiusEnabled")
+val GlassTintOpacityKey = floatPreferencesKey("liquidGlassTintOpacity")
+val GlassTintOpacityEnabledKey = booleanPreferencesKey("liquidGlassTintOpacityEnabled")
+val GlassShadowDepthKey = floatPreferencesKey("liquidGlassShadowDepth")
+val GlassShadowDepthEnabledKey = booleanPreferencesKey("liquidGlassShadowDepthEnabled")
+val GlassCornerRadiusKey = floatPreferencesKey("liquidGlassCornerRadius")
+val GlassCornerRadiusEnabledKey = booleanPreferencesKey("liquidGlassCornerRadiusEnabled")
+val GlassChromaticAmountKey = floatPreferencesKey("liquidGlassChromaticAmount")
+val GlassChromaticAmountEnabledKey = booleanPreferencesKey("liquidGlassChromaticAmountEnabled")
+val GlassClarityKey = floatPreferencesKey("liquidGlassClarity")
+val GlassClarityEnabledKey = booleanPreferencesKey("liquidGlassClarityEnabled")
+val GlassSaturationKey = floatPreferencesKey("liquidGlassSaturation")
+val GlassSaturationEnabledKey = booleanPreferencesKey("liquidGlassSaturationEnabled")
+val GlassRainbowKey = floatPreferencesKey("liquidGlassRainbow")
+val GlassRainbowEnabledKey = booleanPreferencesKey("liquidGlassRainbowEnabled")
+val GlassRimKey = floatPreferencesKey("liquidGlassRim")
+val GlassRimEnabledKey = booleanPreferencesKey("liquidGlassRimEnabled")
+val GlassQualityKey = floatPreferencesKey("liquidGlassQuality")
+val GlassQualityEnabledKey = booleanPreferencesKey("liquidGlassQualityEnabled")
 // the phone's status bar over the open player, off hides it on every player style, the ipod too
 val PlayerStatusBarKey = booleanPreferencesKey("playerStatusBar")
 // out of the box the open player runs to the top of the screen with the status bar hidden
@@ -1515,3 +1553,14 @@ val ModuleStoreTermsKey = intPreferencesKey("moduleStoreTerms")
 
 // experimental: the module store answers as it would a fork, to see that page without building one
 val SimulateForkKey = booleanPreferencesKey("simulateFork")
+
+val ListenTogetherChatHideNavBarKey = booleanPreferencesKey("listenTogetherChatHideNavBar")
+
+val SettingsLayoutKey = stringPreferencesKey("settingsLayout")
+val NavBarListenTogetherKey = booleanPreferencesKey("navBarListenTogether")
+val ArchivePoolKeyKey = stringPreferencesKey("archivePoolKey")
+val SettingsShowBarsKey = booleanPreferencesKey("settingsShowBars")
+
+val AppFontModeKey = stringPreferencesKey("appFontMode")
+val CustomFontIdKey = stringPreferencesKey("customFontId")
+val FontCustomizerConfigKey = stringPreferencesKey("fontCustomizerConfig")

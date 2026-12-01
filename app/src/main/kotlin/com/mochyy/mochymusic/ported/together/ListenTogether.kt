@@ -80,9 +80,15 @@ object ListenTogether {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    /** The engine itself, once [init] has built it. Screens read this; null before startup finishes. */
-    var manager: ListenTogetherManager? = null
-        private set
+    @Volatile
+    private var appContext: Context? = null
+
+    @Volatile
+    private var built: ListenTogetherManager? = null
+
+    /** The engine itself, built on first access once [init] has recorded the app context. */
+    val manager: ListenTogetherManager?
+        get() = built ?: appContext?.let { build(it) }
 
     /**
      * The last error the room surface should show — a failed connect, a server
@@ -149,11 +155,15 @@ object ListenTogether {
     }
 
     fun init(context: Context) {
-        if (manager != null) return
-        val appContext = context.applicationContext
+        if (appContext == null) appContext = context.applicationContext
+    }
+
+    @Synchronized
+    private fun build(appContext: Context): ListenTogetherManager {
+        built?.let { return it }
         val engineClient = ListenTogetherClient(appContext)
         val engine = ListenTogetherManager(engineClient, appContext)
-        manager = engine
+        built = engine
 
         // The facade's own State is a projection of the engine's flows, pushed
         // rather than combined at read time: the object exists before the
@@ -185,6 +195,11 @@ object ListenTogether {
                 lastError,
             ) { parts -> read(*parts) }.collect { inputs -> facadeState.value = buildState(inputs) }
         }
+        scope.launch {
+            com.mochyy.mochymusic.muzo.MuzoSession.tokenFlow(appContext).collect { token ->
+                if (!listenTogetherAllowed(token) && engine.roomState.value != null) engine.leaveRoom()
+            }
+        }
         // The one-slot error memory: the last connection failure or refusal
         // stays until the room is healthy again.
         scope.launch {
@@ -209,6 +224,7 @@ object ListenTogether {
                 if (room == null) autoplayTrackIds.value = emptySet()
             }
         }
+        return engine
     }
 
     private data class Inputs(

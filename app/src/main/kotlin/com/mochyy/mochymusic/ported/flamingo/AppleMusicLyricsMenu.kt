@@ -59,7 +59,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.ported.bridge.LocalLiquidGlassTuning
+import com.mochyy.mochymusic.ported.bridge.LocalGlassTuning
 import com.mochyy.mochymusic.ui.player.menu.LyricsEditorSheet
 import com.mochyy.mochymusic.ui.player.menu.LyricsOffsetSheet
 import com.mochyy.mochymusic.ui.player.menu.LyricsProviderSheet

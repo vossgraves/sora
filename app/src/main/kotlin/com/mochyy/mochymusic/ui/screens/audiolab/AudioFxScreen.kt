@@ -82,6 +82,8 @@ fun AudioFxScreen(
         Spacer(Modifier.height(24.dp))
         com.mochyy.mochymusic.ui.screens.audiolab.stage.StageCard(viewModel) { navController.navigate("audio_stage") }
         Spacer(Modifier.height(14.dp))
+        com.mochyy.mochymusic.ui.screens.audiolab.mixer.MixerCard(onOpen = { navController.navigate("audio_mixer") })
+        Spacer(Modifier.height(14.dp))
         ReverbCard(viewModel)
         Spacer(Modifier.height(14.dp))
         EightDAudioCard(viewModel)
@@ -133,7 +135,7 @@ private fun LoudnessCard(viewModel: AudioLabViewModel) {
         picture = { LoudnessPicture(loudness, viewModel.fx) },
         header = {
             LabToggleRow(stringResource(R.string.fx_loudness_title), stringResource(R.string.fx_loudness_sub), loudness.enabled,
-                { on -> viewModel.updateLoudness { it.copy(enabled = on) } })
+                { on -> viewModel.updateLoudness { it.copy(enabled = on) } }, highlightKey = "Loudness")
         },
         expanded = loudness.enabled,
         options = {
@@ -230,7 +232,7 @@ private fun SpatialCard(viewModel: AudioLabViewModel) {
         picture = { SpatialPicture(spatial) },
         header = {
             LabToggleRow(stringResource(R.string.fx_spatial_title), stringResource(R.string.fx_spatial_sub), spatial.enabled,
-                { on -> viewModel.updateSpatial { it.copy(enabled = on) } })
+                { on -> viewModel.updateSpatial { it.copy(enabled = on) } }, highlightKey = "Spatial audio")
         },
         expanded = spatial.enabled,
         options = {
@@ -319,6 +321,7 @@ private fun AtmosCard(viewModel: AudioLabViewModel) {
                 subtitle = stringResource(R.string.fx_atmos_sub),
                 checked = spatial.surround,
                 onCheckedChange = { on -> viewModel.updateSpatial { it.copy(surround = on) } },
+                highlightKey = "Dolby Atmos",
             )
         },
         expanded = false,
@@ -491,7 +494,7 @@ private fun VolumeCard(viewModel: AudioLabViewModel) {
         picture = { VolumeCurvePicture(volume, playerVolume?.value ?: 0.6f) },
         header = {
             LabToggleRow(stringResource(R.string.fx_volume_title), stringResource(R.string.fx_volume_sub), volume.enabled,
-                { on -> viewModel.updateVolume { it.copy(enabled = on) } })
+                { on -> viewModel.updateVolume { it.copy(enabled = on) } }, highlightKey = "Exponential volume")
         },
         expanded = volume.enabled,
         options = {

@@ -3,7 +3,7 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * The drag physics under the liquid-glass controls, ported from the
- * AndroidLiquidGlass catalog (github.com/guozhiqiang123/AndroidLiquidGlass,
+ * AndroidGlass catalog (github.com/guozhiqiang123/AndroidGlass,
  * the Kyant0/backdrop fork's app module — Apache-2.0): value, press and
  * scale each on their own spring, the velocity tracker feeding a squish
  * deformation that reads as the liquid's inertia. The clock is the device's

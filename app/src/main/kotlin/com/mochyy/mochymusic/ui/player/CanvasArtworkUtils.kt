@@ -13,6 +13,7 @@ import com.mochyy.mochymusic.canvas.SpotifyCanvasProvider
 import com.mochyy.mochymusic.constants.CanvasOrder
 import com.mochyy.mochymusic.constants.CanvasOrderKey
 import com.mochyy.mochymusic.constants.CanvasSource
+import com.mochyy.mochymusic.constants.KeepCanvasesKey
 import com.mochyy.mochymusic.constants.SpotifyCanvasKey
 import com.mochyy.mochymusic.extensions.toEnum
 import com.mochyy.mochymusic.utils.dataStore
@@ -102,7 +103,11 @@ internal suspend fun findCanvas(
 ): CanvasArtwork? {
     val order = context.dataStore[CanvasOrderKey].toEnum(CanvasOrder.APPLE_TIDAL_SPOTIFY)
     val spotify = context.dataStore.get(SpotifyCanvasKey, false)
-    return withContext(Dispatchers.IO) {
+    val key = if (context.dataStore.get(KeepCanvasesKey, true)) {
+        CanvasLookupStore.keyFor("${order.name}/$spotify", storefront, title, artist, album, durationSec)
+    } else null
+    if (key != null) CanvasLookupStore.find(context, key)?.let { return it.artwork }
+    val found = withContext(Dispatchers.IO) {
         order.sources.firstNotNullOfOrNull { source ->
             when (source) {
                 CanvasSource.APPLE_MUSIC -> AppleMusicCanvasProvider.getBySongArtist(title, artist, album, storefront, durationSec)
@@ -117,6 +122,8 @@ internal suspend fun findCanvas(
                 ?.takeIf { !it.preferredAnimationUrl.isNullOrBlank() }
         }
     }
+    if (key != null) CanvasLookupStore.keep(context, key, found)
+    return found
 }
 
 // the song's animated cover from the cache, else from the sources, kept for next time; the names are cleaned off the main thread

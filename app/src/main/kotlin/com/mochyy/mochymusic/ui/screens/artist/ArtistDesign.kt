@@ -118,50 +118,37 @@ import com.mochyy.mochymusic.ui.utils.stableStatusBarsPadding
 import com.mochyy.mochymusic.ui.component.RemoteFocus
 import com.mochyy.mochymusic.ui.motion.morphClip
 import com.mochyy.mochymusic.ui.motion.onHeld
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 
 // the round photo sits this far down the banner, and the page's header starts there
 internal const val ArtistAvatarAt = 0.45f
 internal val ArtistAvatarSize = 96.dp
 
-internal val ArtistNameStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 36.sp,
-    lineHeight = 40.sp,
-    letterSpacing = PlaylistTracking,
+private val ArtistNameStyleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
+    TextStyle(fontWeight = FontWeight.Bold, fontSize = 36.sp, lineHeight = 40.sp, letterSpacing = PlaylistTracking),
 )
+internal val ArtistNameStyle: TextStyle get() = ArtistNameStyleCache.current()
 
-private val ArtistBarTitleStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 19.sp,
-    lineHeight = 22.sp,
-    letterSpacing = (-0.04).em,
+private val ArtistBarTitleStyleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
+    TextStyle(fontWeight = FontWeight.Bold, fontSize = 19.sp, lineHeight = 22.sp, letterSpacing = (-0.04).em),
 )
+private val ArtistBarTitleStyle: TextStyle get() = ArtistBarTitleStyleCache.current()
 
-private val CardLabelStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 13.sp,
-    lineHeight = 16.sp,
-    letterSpacing = (-0.02).em,
+private val CardLabelStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
+    TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 13.sp, lineHeight = 16.sp, letterSpacing = (-0.02).em),
 )
+private val CardLabelStyle: TextStyle get() = CardLabelStyleCache.current()
 
-internal val AboutTitleStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Bold,
-    fontSize = 21.sp,
-    lineHeight = 25.sp,
-    letterSpacing = (-0.04).em,
+private val AboutTitleStyleCache = com.mochyy.mochymusic.ui.theme.headingTextStyle(
+    TextStyle(fontWeight = FontWeight.Bold, fontSize = 21.sp, lineHeight = 25.sp, letterSpacing = (-0.04).em),
 )
+internal val AboutTitleStyle: TextStyle get() = AboutTitleStyleCache.current()
 
-internal val AboutBodyStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.Medium,
-    fontSize = 13.sp,
-    lineHeight = 18.sp,
-    letterSpacing = (-0.01).em,
+private val AboutBodyStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
+    TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp, letterSpacing = (-0.01).em),
 )
+internal val AboutBodyStyle: TextStyle get() = AboutBodyStyleCache.current()
 
 private val ArtistCardShape = RoundedCornerShape(22.dp)
 
@@ -766,7 +753,7 @@ internal fun ArtistTopBar(
     profileImage: String?,
     onBackClick: () -> Unit,
     onBackLongClick: () -> Unit,
-    onProfileClick: () -> Unit,
+    onProfileClick: (androidx.compose.ui.geometry.Rect?) -> Unit,
 ) {
     val density = LocalDensity.current
     val showChrome by remember { derivedStateOf { morph() > 0.01f } }
@@ -831,7 +818,8 @@ internal fun ArtistTopBar(
                         translationY = with(density) { 10.dp.toPx() } * (1f - m)
                     },
             )
-            SearchAvatar(imageUrl = profileImage, onClick = onProfileClick, size = 32.dp)
+            var avatarRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+            SearchAvatar(imageUrl = profileImage, onBounds = { avatarRect = it }, onClick = { onProfileClick(avatarRect) }, size = 32.dp)
         }
     }
 }

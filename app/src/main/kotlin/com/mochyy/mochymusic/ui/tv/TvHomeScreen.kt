@@ -148,7 +148,6 @@ internal fun TvHomeScreen(profile: TvProfile, viewModel: HomeViewModel = hiltVie
             lastPlayedSong = playing ?: lastPlayed,
             dailyDiscover = dailyDiscover,
             extras = extraHeroPicks(similar, onRepeat, forgotten),
-            playlistPicks = emptyList(),
             keepListening = keepListening,
             starterItems = starterSongs.orEmpty().map { StarterSongItem(it.song, it.artistName, it.artistThumbnail) },
             showGacha = false,

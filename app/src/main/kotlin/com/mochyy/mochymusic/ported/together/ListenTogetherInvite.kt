@@ -74,6 +74,10 @@ object ListenTogetherInvite {
     }
 
     /** The room screen has joined (or refused) the pending invite. */
+    fun offer(code: String) {
+        _pending.value = code
+    }
+
     fun handled() {
         _pending.value = null
     }

@@ -11,6 +11,7 @@ kotlin {
 
 dependencies {
     implementation(project(":modules:api"))
+    implementation(project(":modules:pool"))
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     testImplementation(libs.junit)
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")

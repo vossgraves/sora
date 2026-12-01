@@ -126,10 +126,8 @@ fun AppBehaviourSettingsScreen(
         SettingsSection(title = null, items = larpItems(rows).matching(query))
         SettingsSection(stringResource(Res.string.general_app_settings), generalItems(rows.language, onUpdateNoticeChanged).matching(query))
         SettingsSection(stringResource(Res.string.settings_section_network), networkItems(navController).matching(query))
-        SettingsSection(stringResource(Res.string.settings_section_content), contentItems().matching(query))
         SettingsSection(stringResource(Res.string.settings_section_library_privacy), libraryItems().matching(query))
         SettingsSection(stringResource(Res.string.settings_section_lyrics), lyricsItems(rows).matching(query))
-        SettingsSection(stringResource(Res.string.settings_related), relatedItems(navController).matching(query))
         Spacer(Modifier.height(140.dp))
     }
 }
@@ -321,22 +319,3 @@ private fun lyricsItems(rows: AppBehaviourRows): List<SettingsItem> {
     val orderSetting = rows.lyricsOrder?.invoke() ?: return emptyList()
     return listOfNotNull(orderSetting, rows.japaneseLanguagePack?.invoke())
 }
-
-// most of what used to sit here moved to its own page, these keep it a tap away for anyone who still looks here
-@Composable
-private fun relatedItems(navController: NavController): List<SettingsItem> = listOf(
-    linkItem(
-        key = "Playback page",
-        title = stringResource(Res.string.settings_playback_category),
-        description = stringResource(Res.string.settings_playback_link_desc),
-        icon = painterResource(Res.drawable.play),
-        onClick = { navController.navigate(PlaybackSettingsRoute) },
-    ),
-    linkItem(
-        key = "Now playing page",
-        title = stringResource(Res.string.settings_now_playing),
-        description = stringResource(Res.string.settings_now_playing_link_desc),
-        icon = painterResource(Res.drawable.lyrics),
-        onClick = { navController.navigate("now_playing_settings") },
-    ),
-)

@@ -260,7 +260,7 @@ fun RestoringPage(step: TransferStep, counts: RestoreCounts?) {
 
 // ---- 3. provider ----
 
-/** onPasteLink adds the "or import from a playlist link" choice under the providers */
+/** onPasteLink adds the "or import from a playlist link" choice under the providers, onCsv the "import from .csv" one */
 @Composable
 fun ProviderListPage(onPick: (AccountService) -> Unit, onBack: () -> Unit, onPasteLink: (() -> Unit)? = null) {
     OnboardingPage(
@@ -289,8 +289,8 @@ fun ProviderListPage(onPick: (AccountService) -> Unit, onBack: () -> Unit, onPas
                     }
                 }
             }
+            if (onPasteLink != null || onCsv != null) OrDivider()
             if (onPasteLink != null) {
-                OrDivider()
                 OnbCard(modifier = Modifier.fillMaxWidth(), onClick = onPasteLink, shape = RoundedCornerShape(20.dp)) {
                     Row(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
@@ -305,13 +305,34 @@ fun ProviderListPage(onPick: (AccountService) -> Unit, onBack: () -> Unit, onPas
                     }
                 }
             }
+            if (onCsv != null) {
+                OnbCard(modifier = Modifier.fillMaxWidth(), onClick = onCsv, shape = RoundedCornerShape(20.dp)) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        // tunemymusic is where most of these files come from, so its mark says what to export
+                        Image(
+                            painter = painterResource(R.drawable.tune_my_music),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(40.dp).clip(RoundedCornerShape(11.dp)),
+                        )
+                        Spacer(Modifier.width(14.dp))
+                        Text(stringResource(R.string.onb_import_csv_title), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+            if (error != null) {
+                Text(error, color = OnbError, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            }
         }
     }
 }
 
-/** a thin line either side of "or", between signing in and pasting a link */
+/** a thin line either side of "or", between signing in and the other ways in */
 @Composable
-private fun OrDivider() {
+internal fun OrDivider() {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier

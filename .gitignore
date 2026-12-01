@@ -50,6 +50,8 @@ implementation_plan.md
 transcript_*.txt
 docs/*
 !docs/index.html
+!docs/download.html
+!docs/changelog.html
 !docs/.nojekyll
 !docs/CNAME
 !docs/assets/
@@ -92,6 +94,7 @@ app/persistent-debug.keystore
 !scripts/*.py
 !tools/stage/*.py
 !.github/scripts/*.py
+!tools/fx/*.py
 .env
 output-metadata.json
 vcs.xml

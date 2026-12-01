@@ -61,6 +61,8 @@ import com.mochyy.mochymusic.viewmodels.LibraryImportViewModel
 import com.music.innertube.models.SongItem
 import com.music.innertube.models.YTItem
 import kotlin.math.ceil
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInWindow
 
 // the biggest a pinned cover gets before another one fits in its row
 private val PinnedTileMax = 150.dp
@@ -153,9 +155,11 @@ fun LibraryHomeScreen(
             collapseProvider = { collapse.value },
             pureBlack = pureBlack,
             trailing = {
+                var avatarRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
                 SearchAvatar(
                     imageUrl = profilePicStr.ifBlank { null },
-                    onClick = { navController.navigateToTab("settings") },
+                    onBounds = { avatarRect = it },
+                    onClick = { com.mochyy.mochymusic.ui.screens.profile.ProfilePopup.open(avatarRect) },
                 )
             },
             bottomInset = bottomInset,

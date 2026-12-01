@@ -56,7 +56,6 @@ import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.blur
 import com.kyant.backdrop.effects.colorControls
-import com.kyant.backdrop.effects.lens
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -170,27 +169,17 @@ fun BottomSheetMenu(
     val alpha = enterProgress.value
 
     val menuGlassBackdrop = LocalMenuGlassBackdrop.current
-    val liquidGlassBackdrop = menuGlassBackdrop ?: LocalLiquidGlassBackdrop.current
-    val glassTuning = LocalLiquidGlassTuning.current
+    val glassBackdrop = menuGlassBackdrop ?: LocalGlassBackdrop.current
+    val glassTuning = LocalGlassTuning.current
     val glassModifier =
-        remember(liquidGlassBackdrop, glassTuning) {
-            if (liquidGlassBackdrop != null && background.isUnspecified) {
+        remember(glassBackdrop, glassTuning) {
+            if (glassBackdrop != null && background.isUnspecified) {
                 Modifier.drawBackdrop(
-                    backdrop = liquidGlassBackdrop,
+                    backdrop = glassBackdrop,
                     effects = {
                         colorControls(saturation = glassTuning.saturation)
 
                         blur((20f * glassTuning.blurFactor).dp.toPx())
-
-                        lens(
-                            refractionHeight = minOf(
-                                (16f * glassTuning.refractionHeightFactor).dp.toPx(),
-                                size.minDimension / 2f,
-                            ),
-                            refractionAmount = (40f * glassTuning.refractionAmountFactor).dp.toPx(),
-                            depthEffect = glassTuning.depth3D,
-                            chromaticAberration = glassTuning.chromaticAberration,
-                        )
                     },
                     onDrawBackdrop = { drawBackdrop ->
                         drawBackdrop()

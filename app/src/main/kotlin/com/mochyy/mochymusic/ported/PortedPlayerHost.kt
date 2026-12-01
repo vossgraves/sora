@@ -46,7 +46,7 @@ import com.mochyy.mochymusic.ported.bridge.BottomSheetMenu
 import com.mochyy.mochymusic.ported.bridge.BottomSheetPage
 import com.mochyy.mochymusic.ported.bridge.BottomSheetPageState
 import com.mochyy.mochymusic.ported.bridge.LocalBottomSheetPageState
-import com.mochyy.mochymusic.ported.bridge.LocalLiquidGlassTuning
+import com.mochyy.mochymusic.ported.bridge.LocalGlassTuning
 import com.mochyy.mochymusic.ported.bridge.LocalMenuState
 import com.mochyy.mochymusic.ported.bridge.LocalStableSystemBarsTopPadding
 import com.mochyy.mochymusic.ported.bridge.LocalVideoArtworkState
@@ -59,11 +59,13 @@ import com.mochyy.mochymusic.ported.theme.PortedTypography
 import com.mochyy.mochymusic.ported.theme.SFProDisplay
 import com.mochyy.mochymusic.ported.tiktok.TikTokPlayerContent
 import com.mochyy.mochymusic.ui.component.LocalPlayerBottomSheetState
-import com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass
+import com.mochyy.mochymusic.ui.component.liquid.LocalGlass
 import com.mochyy.mochymusic.ui.player.MusicVolume
 import com.mochyy.mochymusic.ui.player.styles.StyleActions
 import com.mochyy.mochymusic.ui.player.styles.rememberDurationMs
 import com.mochyy.mochymusic.ui.player.styles.rememberLivePosition
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.pointer.pointerInput
 import kotlinx.coroutines.delay
 
 @Composable
@@ -72,7 +74,7 @@ fun PortedPlayerHost(style: PlayerStyle, actions: StyleActions, modifier: Modifi
         val connection = LocalPlayerConnection.current
         val sheet = LocalPlayerBottomSheetState.current
         val metadata = connection?.mediaMetadata?.collectAsState()?.value
-        if (preview || connection == null || sheet == null || metadata == null) {
+        if (connection == null || sheet == null || metadata == null) {
             PortedStillFrame(style, metadata?.thumbnailUrl, metadata?.title, metadata?.artists?.joinToString { it.name }, modifier)
             return@MaterialTheme
         }
@@ -94,7 +96,7 @@ fun PortedPlayerHost(style: PlayerStyle, actions: StyleActions, modifier: Modifi
             sliderPosition = null
         }
 
-        val open = sheet.isExpanded
+        val open = sheet.isExpanded && !preview
         val navController = rememberPortedNavController(actions)
         val menuState = remember { MenuState() }
         val pageState = remember { BottomSheetPageState() }
@@ -120,18 +122,36 @@ fun PortedPlayerHost(style: PlayerStyle, actions: StyleActions, modifier: Modifi
             LocalMenuState provides menuState,
             LocalBottomSheetPageState provides pageState,
             LocalVideoArtworkState provides video,
-            LocalLiquidGlassTuning provides LocalLiquidGlass.current.tuning,
+            LocalGlassTuning provides LocalGlass.current.tuning,
             LocalStableSystemBarsTopPadding provides stableTopInset,
         ) {
-            Box(modifier.fillMaxSize()) {
+            Box(
+                modifier
+                    .fillMaxSize()
+                    .then(
+                        // in the style picker it plays along with the song but is only looked at: every touch
+                        // stops here before the player's own buttons, while the picker reads it regardless
+                        if (preview) {
+                            Modifier.clipToBounds().pointerInput(Unit) {
+                                awaitPointerEventScope {
+                                    while (true) {
+                                        awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() }
+                                    }
+                                }
+                            }
+                        } else {
+                            Modifier
+                        },
+                    ),
+            ) {
                 when (style) {
                     PlayerStyle.TIKTOK -> {
                         // Neiro's TikTok takes the position as a value; it ticks only while the sheet is open
                         var position by remember { mutableLongStateOf(connection.player.currentPosition) }
-                        LaunchedEffect(open, isPlaying) {
+                        LaunchedEffect(open, isPlaying, preview) {
                             position = connection.player.currentPosition
-                            while (open && isPlaying) {
-                                delay(200)
+                            while ((open || preview) && isPlaying) {
+                                delay(if (preview) 500 else 200)
                                 position = connection.player.currentPosition
                             }
                         }
@@ -157,7 +177,7 @@ fun PortedPlayerHost(style: PlayerStyle, actions: StyleActions, modifier: Modifi
                         )
                     }
                     else -> {
-                        val volume = remember { MusicVolume(context.getSystemService(AudioManager::class.java)) }
+                        val volume = remember(preview) { if (preview) null else MusicVolume(context.getSystemService(AudioManager::class.java)) }
                         FlamingoPlayerContent(
                             mediaMetadata = metadata,
                             playbackState = playbackState,
@@ -173,10 +193,10 @@ fun PortedPlayerHost(style: PlayerStyle, actions: StyleActions, modifier: Modifi
                             state = sheet,
                             bottomSheetPageState = pageState,
                             currentSongLiked = currentSong?.song?.liked == true,
-                            volume = volume.shown,
+                            volume = volume?.shown ?: 0.5f,
                             onVolumeChange = {
-                                volume.drag(it)
-                                volume.release()
+                                volume?.drag(it)
+                                volume?.release()
                             },
                             canvasPrimaryUrl = canvasPrimary,
                             canvasFallbackUrl = canvasFallback,
@@ -189,8 +209,10 @@ fun PortedPlayerHost(style: PlayerStyle, actions: StyleActions, modifier: Modifi
                         )
                     }
                 }
-                BottomSheetMenu(state = menuState)
-                BottomSheetPage(state = pageState)
+                if (!preview) {
+                    BottomSheetMenu(state = menuState)
+                    BottomSheetPage(state = pageState)
+                }
             }
         }
     }

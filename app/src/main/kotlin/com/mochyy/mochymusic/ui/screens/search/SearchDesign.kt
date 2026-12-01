@@ -2,6 +2,8 @@
 
 package com.mochyy.mochymusic.ui.screens.search
 
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -137,11 +139,12 @@ fun searchTopBarHeight(
     withTitle: Boolean = true,
     extra: Dp = 0.dp,
     titleBlockHeight: Dp = SearchTitleBlockHeight,
+    withField: Boolean = true,
 ): Dp {
     val statusBar = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
     return statusBar + SearchTopClearance +
         (if (withTitle) titleBlockHeight else 0.dp) +
-        SearchFieldHeight + extra + 32.dp
+        (if (withField) SearchFieldHeight + 32.dp else 12.dp) + extra
 }
 
 @Composable
@@ -174,6 +177,8 @@ fun SearchGlassTopBar(
     titleBlockHeight: Dp = SearchTitleBlockHeight,
 
     below: (@Composable () -> Unit)? = null,
+    /** how strong the haze behind the bar is, 0..1; the collapse by default */
+    hazeProvider: () -> Float = progressProvider,
     field: @Composable () -> Unit,
 ) {
     val statusBar = WindowInsets.stableStatusBars.asPaddingValues().calculateTopPadding()
@@ -188,16 +193,16 @@ fun SearchGlassTopBar(
 
     Box(modifier = modifier.fillMaxWidth()) {
 
-        val showGlass by remember { derivedStateOf { progressProvider() > 0.01f } }
+        val showGlass by remember { derivedStateOf { hazeProvider() > 0.01f } }
         if (showGlass && blurActive) {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .graphicsLayer { alpha = progressProvider().coerceIn(0f, 1f) }
+                    .graphicsLayer { alpha = hazeProvider().coerceIn(0f, 1f) }
             ) {
                 ProgressiveGlassBackground(
                     state = glassState,
-                    maxBlurRadius = { 42f * progressProvider().coerceIn(0f, 1f) },
+                    maxBlurRadius = { 42f * hazeProvider().coerceIn(0f, 1f) },
                     foundationColor = pageColor,
                     direction = BlurDirection.BottomToTop,
 
@@ -214,7 +219,7 @@ fun SearchGlassTopBar(
                     .matchParentSize()
                     .drawWithCache {
                         onDrawBehind {
-                            val p = progressProvider().coerceIn(0f, 1f)
+                            val p = hazeProvider().coerceIn(0f, 1f)
                             if (flatBar) {
                                 drawRect(pageColor.copy(alpha = p * FlatBarScrimAlpha))
                                 return@onDrawBehind
@@ -358,8 +363,10 @@ fun SearchGlassTopBar(
 fun SearchAvatar(
     imageUrl: String?,
     onClick: () -> Unit,
+    onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {},
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
+    shape: androidx.compose.ui.graphics.Shape = CircleShape,
 ) {
     val model = remember(imageUrl) {
         val url = imageUrl?.trim().orEmpty()
@@ -373,7 +380,8 @@ fun SearchAvatar(
     Box(
         modifier = modifier
             .size(size)
-            .clip(CircleShape)
+            .onGloballyPositioned { onBounds(it.boundsInWindow()) }
+            .clip(shape)
             .background(SearchColors.TileHigh)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
@@ -403,6 +411,7 @@ fun SearchField(
     onSearch: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
+    height: androidx.compose.ui.unit.Dp = SearchFieldHeight,
     focused: Boolean = false,
     leading: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
@@ -411,6 +420,7 @@ fun SearchField(
 
     focusRequester: FocusRequester? = null,
     onFocusChanged: ((Boolean) -> Unit)? = null,
+    containerColor: Color? = null,
 ) {
     val playerSheet = LocalPlayerBottomSheetState.current
     val focusManager = LocalFocusManager.current
@@ -435,9 +445,9 @@ fun SearchField(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(SearchFieldHeight)
+            .height(height)
             .clip(RoundedCornerShape(corner))
-            .background(if (focused) SearchColors.FieldFocused else SearchColors.Field)
+            .background(containerColor ?: if (focused) SearchColors.FieldFocused else SearchColors.Field)
             .then(
                 if (readOnlyClick != null) {
                     Modifier.clickable(

@@ -67,9 +67,9 @@ import com.mochyy.mochymusic.constants.AodShowThumbnailKey
 import com.mochyy.mochymusic.constants.AodShowTimeLabelsKey
 import com.mochyy.mochymusic.ui.component.damageBoundary
 import com.mochyy.mochymusic.ui.component.liquid.LocalAppBackdrop
-import com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass
+import com.mochyy.mochymusic.ui.component.liquid.LocalGlass
 import com.mochyy.mochymusic.ui.component.liquid.isGlassSupported
-import com.mochyy.mochymusic.ui.component.liquid.liquidGlassSurface
+import com.mochyy.mochymusic.ui.component.liquid.glassChromeSurface
 import com.mochyy.mochymusic.ui.component.rememberNavBarStyle
 import com.mochyy.mochymusic.ui.screens.audiolab.rememberOnScreen
 import com.mochyy.mochymusic.ui.screens.audiolab.rememberPicturesHeld
@@ -363,8 +363,8 @@ private val GlassPillShape = RoundedCornerShape(50)
 // colour drifting under a pill drawn with the app's own liquid glass (its tuning, acrylic and all), recorded into
 // the preview's own backdrop so the glass never samples the page it sits on; frosted when glass is off or unsupported
 @Composable
-internal fun LiquidGlassPreview() {
-    val config = LocalLiquidGlass.current
+internal fun GlassPreview() {
+    val config = LocalGlass.current
     val glassOn = (config.enabled || config.acrylic) && isGlassSupported()
     val onScreen = rememberOnScreen()
     val held = rememberPicturesHeld(onScreen)
@@ -403,7 +403,7 @@ internal fun LiquidGlassPreview() {
                     .align(Alignment.BottomCenter)
                     .padding(bottom = 22.dp)
                     .size(width = 92.dp, height = 26.dp)
-                    .then(if (glassOn) Modifier.liquidGlassSurface(GlassPillShape) else Modifier.background(Bone, GlassPillShape)),
+                    .then(if (glassOn) Modifier.glassChromeSurface(GlassPillShape) else Modifier.background(Bone, GlassPillShape)),
             ) {
                 Box(Modifier.align(Alignment.Center).size(width = 34.dp, height = 4.dp).background(Ink, GlassPillShape))
             }

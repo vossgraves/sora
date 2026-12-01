@@ -30,8 +30,8 @@ extensions.configure<ApplicationExtension> {
         applicationId = "com.mochyy.mochymusic"
         minSdk = 24
         targetSdk = 37
-        versionCode = 73
-        versionName = "8.4.6 build#1301"
+        versionCode = 74
+        versionName = "8.5.1 build#1313"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -60,8 +60,27 @@ extensions.configure<ApplicationExtension> {
         // Discord sends the login back to discord-<id>:/authorize/callback, so the manifest needs it too.
         // Without one, the Discord page says so instead of opening a login that can't come back.
         val discordClientId = localProperties.getProperty("DISCORD_CLIENT_ID")
-            ?: System.getenv("DISCORD_CLIENT_ID") ?: ""
+            ?: System.getenv("DISCORD_CLIENT_ID")?.takeIf { it.isNotBlank() }
+            ?: (project.findProperty("DISCORD_APPLICATION_ID") as String?)?.takeIf { it.isNotBlank() }
+            ?: "1165706613961789445"
         buildConfigField("String", "DISCORD_CLIENT_ID", "\"$discordClientId\"")
+        val archivePoolKey = localProperties.getProperty("ARCHIVEPOOL_API_KEY")
+            ?: (project.findProperty("ARCHIVEPOOL_API_KEY") as String?)
+            ?: System.getenv("ARCHIVEPOOL_API_KEY") ?: ""
+        buildConfigField("String", "ARCHIVEPOOL_API_KEY", "\"$archivePoolKey\"")
+        // Telegram: TDLib's public test credentials from the ArchiveTune reference unless local.properties or the env set your own
+        val telegramApiId = (localProperties.getProperty("TELEGRAM_API_ID")?.takeIf { it.isNotBlank() }
+            ?: System.getenv("TELEGRAM_API_ID")?.takeIf { it.isNotBlank() } ?: "2040").trim()
+        val telegramApiHash = (localProperties.getProperty("TELEGRAM_API_HASH")?.takeIf { it.isNotBlank() }
+            ?: System.getenv("TELEGRAM_API_HASH")?.takeIf { it.isNotBlank() } ?: "b18441a1ff607e10a989891a5462e627").trim()
+        buildConfigField("int", "TELEGRAM_API_ID", telegramApiId)
+        buildConfigField("String", "TELEGRAM_API_HASH", "\"$telegramApiHash\"")
+        buildConfigField("boolean", "TDLIB_BUNDLED", "false")
+        buildConfigField(
+            "String",
+            "TDLIB_NATIVE_BASE_URL",
+            "\"${project.findProperty("tdlibNativeBaseUrl") as String? ?: "https://github.com/4nx3B/ArchiveTune/releases/download/tdlight-2b51b33"}\"",
+        )
         manifestPlaceholders["discordRedirectScheme"] =
             if (discordClientId.isNotBlank()) "discord-$discordClientId" else "mochy-discord-unset"
 
@@ -184,6 +203,8 @@ extensions.configure<ApplicationExtension> {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+            // the every-push CI build only (arm64-apk-every-push.yml): R8 skips its optimisation passes
+            if (System.getenv("SORA_CI_FAST_R8") == "true") proguardFile("proguard-ci-fast.pro")
             // Fall back to the debug keystore locally so a release-quality build is always
             // runnable on a dev machine. CI still signs with the real key when secrets exist.
             signingConfig = if (hasReleaseSigning) {
@@ -269,6 +290,8 @@ extensions.configure<ApplicationExtension> {
         warningsAsErrors = false
         abortOnError = false
         checkDependencies = false
+        // lintVital never fails this build (abortOnError = false) and shares the heap with R8 on CI
+        checkReleaseBuilds = System.getenv("CI") != "true"
     }
 
     androidResources {
@@ -279,6 +302,8 @@ extensions.configure<ApplicationExtension> {
         jniLibs {
             // Sideloaders can choose a smaller download with native libraries extracted at install time.
             useLegacyPackaging = compressNativeLibs
+            // TDLib (Telegram) is downloaded for the device's ABI when Telegram is opened, never shipped
+            excludes += "**/libtdjni.so"
             keepDebugSymbols += listOf(
                 "**/libandroidx.graphics.path.so",
                 "**/libdatastore_shared_counter.so"
@@ -286,10 +311,10 @@ extensions.configure<ApplicationExtension> {
         }
         resources {
             if (compactApk) excludes += "com/atilika/kuromoji/ipadic/*.bin"
-            excludes += "/META-INF/{AL2.0,LGPL2.1}"
-            excludes += "META-INF/NOTICE.md"
+            merges += "/META-INF/{AL2.0,LGPL2.1}"
+            merges += "META-INF/NOTICE.md"
+            merges += "META-INF/LICENSE.md"
             excludes += "META-INF/CONTRIBUTORS.md"
-            excludes += "META-INF/LICENSE.md"
             excludes += "META-INF/INDEX.LIST"
             excludes += "META-INF/io.netty.versions.properties"
             excludes += "META-INF/*.version"
@@ -472,10 +497,13 @@ dependencies {
     implementation(project(":providers:genius"))
     implementation(project(":providers:wikipedia"))
     implementation(project(":modules:api"))
+    implementation(project(":modules:tdlib"))
     implementation(project(":modules:applemusic"))
     implementation(project(":modules:monochrome"))
     implementation(project(":modules:jiosaavn"))
     implementation(project(":modules:qobuz"))
+    implementation(project(":modules:pool"))
+    implementation(project(":modules:tidal"))
     implementation(project(":modules:deezer"))
     implementation(project(":modules:soundcloud"))
     implementation(project(":modules:spotify"))

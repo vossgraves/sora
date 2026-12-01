@@ -22,7 +22,7 @@ typealias ArtistEntity = com.mochyy.mochymusic.db.entities.ArtistEntity
 typealias Artist = com.mochyy.mochymusic.db.entities.Artist
 typealias SleepTimer = com.mochyy.mochymusic.playback.SleepTimer
 typealias BottomSheetState = com.mochyy.mochymusic.ui.component.BottomSheetState
-typealias LiquidGlassTuning = com.mochyy.mochymusic.ui.component.liquid.LiquidGlassTuning
+typealias GlassTuning = com.mochyy.mochymusic.ui.component.liquid.GlassTuning
 
 val LocalPlayerConnection = com.mochyy.mochymusic.LocalPlayerConnection
 val LocalDatabase = com.mochyy.mochymusic.LocalDatabase
@@ -31,7 +31,7 @@ val LocalSyncUtils = com.mochyy.mochymusic.LocalSyncUtils
 val LocalAnimationsDisabled = staticCompositionLocalOf { false }
 val LocalStableSystemBarsTopPadding = compositionLocalOf<Dp> { 0.dp }
 val LocalLyricsScrollListener = compositionLocalOf<(Boolean) -> Unit> { {} }
-val LocalLiquidGlassTuning = compositionLocalOf { LiquidGlassTuning() }
+val LocalGlassTuning = compositionLocalOf { GlassTuning() }
 
 object PreferenceStore {
     fun <T> get(key: Preferences.Key<T>): T? = com.mochyy.mochymusic.utils.PreferencesCache.snapshot.value[key]

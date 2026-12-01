@@ -58,7 +58,7 @@
     <string name="storage_download_speed_desc">The ceiling every running download shares, applied straight away</string>
     <string name="storage_parallel_downloads">Songs downloading at once</string>
     <string name="storage_parallel_count">%1$d</string>
-    <string name="storage_parallel_downloads_desc">How many songs the queue downloads at the same time</string>
+    <string name="storage_parallel_downloads_desc">How many songs download at the same time, 1 to 32. More is faster on good connections.</string>
     <string name="storage_external_downloader">External downloader</string>
     <string name="storage_external_downloader_desc">Hand the download button\'s song to another app</string>
     <string name="storage_external_downloader_no_package">Name the app songs are handed to</string>

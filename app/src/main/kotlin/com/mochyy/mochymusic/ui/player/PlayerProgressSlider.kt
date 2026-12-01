@@ -21,6 +21,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -221,7 +222,7 @@ fun PlayerProgressSlider(
     )
     val timeColor = remember(expand) { ColorProducer { Color.White.copy(alpha = TimeRestAlpha + (1f - TimeRestAlpha) * expand.value) } }
 
-    val glass = com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass.current
+    val glass = com.mochyy.mochymusic.ui.component.liquid.LocalGlass.current
     val glassSlider = glass.surface(glass.sliders)
     Row(
         modifier = modifier
@@ -229,7 +230,7 @@ fun PlayerProgressSlider(
             .height(if (glassSlider) 40.dp else 28.dp)
     ) {
         if (glassSlider) {
-            com.mochyy.mochymusic.ui.component.liquid.LiquidGlassSlider(
+            com.mochyy.mochymusic.ui.component.liquid.GlassSlider(
                 value = sliderState.value,
                 onValueChange = { sliderState.onValueChange?.invoke(it) },
                 valueRange = 0f..rangeEnd.coerceAtLeast(1f),
@@ -309,6 +310,38 @@ fun PlayerProgressSlider(
                 .then(endTimeModifier)
                 .timeLift(expand, pivotX = 1f) { maxOf(stretch.floatValue, 0f) },
         )
+    }
+}
+
+// the bar at rest with the user's own bar style, for setup's tutorial, where nothing is playing to read a position from
+@Composable
+internal fun SeekBarStill(fraction: Float, elapsed: String, remaining: String, modifier: Modifier = Modifier) {
+    val seekBarStyle by com.mochyy.mochymusic.utils.rememberEnumPreference(
+        com.mochyy.mochymusic.constants.SeekBarStyleKey,
+        com.mochyy.mochymusic.ui.component.SeekBarStyle.DEFAULT,
+    )
+    Column(modifier = modifier.fillMaxWidth()) {
+        com.mochyy.mochymusic.ui.component.SeekBarTrack(
+            style = seekBarStyle,
+            fraction = fraction,
+            activeColor = Color.White,
+            inactiveColor = Color.White.copy(alpha = 0.24f),
+            animateWave = false,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(28.dp)
+                .padding(horizontal = PlayerHorizontalPadding),
+        )
+        Row(
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = PlayerHorizontalPadding + 4.dp),
+        ) {
+            val timeColor = Color.White.copy(alpha = TimeRestAlpha)
+            Text(elapsed, style = MaterialTheme.typography.labelMedium, color = timeColor)
+            Text(remaining, style = MaterialTheme.typography.labelMedium, color = timeColor)
+        }
     }
 }
 

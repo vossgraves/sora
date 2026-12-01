@@ -21,6 +21,11 @@
 
 package com.mochyy.mochymusic.ported.together.ui
 
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import com.mochyy.mochymusic.ui.component.hazeSource
 import android.graphics.BitmapFactory
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -53,6 +58,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Close
@@ -232,13 +238,20 @@ fun ListenTogetherSettingsScreen(
             }
         }
 
+    val settingsScroll = rememberScrollState()
+    val haze = com.mochyy.mochymusic.ui.component.rememberColumnScrollHaze(settingsScroll)
+    Box(modifier.fillMaxSize()) {
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .hazeSource(haze)
+            .verticalScroll(settingsScroll)
             .padding(contentPadding),
     ) {
-        SettingsPageTitle(stringResource(R.string.ported_listen_together))
+        Box(Modifier.padding(horizontal = GROUP_INSET)) {
+            SoraTogetherHeader(title = stringResource(R.string.ported_listen_together), subtitle = null, onBack = onBack)
+        }
+        Spacer(Modifier.height(16.dp))
 
         // ---- Identity ----
         SettingsGroup(topSpacing = 0.dp) {
@@ -326,6 +339,17 @@ fun ListenTogetherSettingsScreen(
                     )
                 },
                 onClick = { if (!inRoomAsGuest) AppSettings.setListenTogetherAutoApproval(!autoApproval) },
+            )
+            RowDivider()
+            val (chatHidesNav, setChatHidesNav) = com.mochyy.mochymusic.utils.rememberPreference(
+                com.mochyy.mochymusic.constants.ListenTogetherChatHideNavBarKey, false,
+            )
+            SettingsRow(
+                icon = Icons.Rounded.VisibilityOff,
+                title = stringResource(R.string.listen_together_chat_hide_nav),
+                subtitle = stringResource(R.string.listen_together_chat_hide_nav_desc),
+                trailing = { IosSwitch(checked = chatHidesNav, onCheckedChange = setChatHidesNav) },
+                onClick = { setChatHidesNav(!chatHidesNav) },
             )
             RowDivider()
             val suggestionTitle = stringResource(R.string.listen_together_suggestion_auto_approve)
@@ -442,6 +466,11 @@ fun ListenTogetherSettingsScreen(
         }
 
         Spacer(modifier = Modifier.height(36.dp))
+    }
+    com.mochyy.mochymusic.ui.component.ScrollHazeBar(
+        haze,
+        Modifier.align(Alignment.TopCenter).fillMaxWidth().height(WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 24.dp),
+    )
     }
 }
 

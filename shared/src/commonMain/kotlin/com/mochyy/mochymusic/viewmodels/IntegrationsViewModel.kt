@@ -34,6 +34,8 @@ class IntegrationsViewModel(
     suspend fun signIn(site: String, username: String, password: String): String =
         platform.signIn(site, username, password)
 
+    suspend fun signInWithToken(site: String, token: String): String = platform.signInWithToken(site, token)
+
     fun signOut(site: String) {
         viewModelScope.launch { platform.signOut(site) }
     }

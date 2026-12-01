@@ -36,7 +36,7 @@ fun rememberLowDataModeActive(): Boolean = com.mochyy.mochymusic.utils.rememberD
 // ---- liquid glass
 
 @Composable
-fun rememberLiquidGlassEnabled(): Boolean = com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass.current.enabled
+fun rememberGlassEnabled(): Boolean = com.mochyy.mochymusic.ui.component.liquid.LocalGlass.current.enabled
 
 // ---- cast: sora has none, so the output button falls through to the system output picker
 // (Neiro's own NewAction, from the vendored NewMenuComponents, is the action's type)
@@ -205,5 +205,5 @@ fun LyricsEnhanced(
 enum class BackAnimationStyle { DEFAULT, PREDICTIVE }
 
 val LocalGlassMenuContent = staticCompositionLocalOf { false }
-val LocalLiquidGlassBackdrop = androidx.compose.runtime.compositionLocalOf<com.kyant.backdrop.Backdrop?> { null }
+val LocalGlassBackdrop = androidx.compose.runtime.compositionLocalOf<com.kyant.backdrop.Backdrop?> { null }
 val LocalMenuGlassBackdrop = androidx.compose.runtime.compositionLocalOf<com.kyant.backdrop.Backdrop?> { null }

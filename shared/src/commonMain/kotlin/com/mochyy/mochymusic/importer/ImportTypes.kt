@@ -28,6 +28,7 @@ enum class ImportSource(val key: String, val label: String) {
     SOUNDCLOUD("soundcloud", "SoundCloud"),
 
     /** a file or a service with no name of its own (a tunemymusic csv, a mochy backup) */
+    MUZO("muzo", "Muzo"),
     OTHER("other", "other sources");
 
     /** the sources the library gives a category of their own */

@@ -81,12 +81,10 @@ private const val DefaultBlurStrength = 25f
 private val BlurPreviewWidth = 104.dp
 
 private val PillShape = RoundedCornerShape(14.dp)
-private val PillTextStyle = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 11.sp,
-    letterSpacing = (-0.02).em,
+private val PillTextStyleCache = com.mochyy.mochymusic.ui.theme.globalTextStyle(
+    TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 11.sp, letterSpacing = (-0.02).em),
 )
+private val PillTextStyle: TextStyle get() = PillTextStyleCache.current()
 
 // glass blur: on or off, progressive or flat bars, low or high quality, and how strong, with the app's own glass as the preview
 @Composable
@@ -409,9 +407,9 @@ internal fun AodSection(onOpen: () -> Unit, modifier: Modifier = Modifier) {
 
 // liquid glass: the master switch, set the same way its page sets it so acrylic turns off with it, over the app's own glass
 @Composable
-internal fun LiquidGlassSection(onOpen: () -> Unit, modifier: Modifier = Modifier) {
+internal fun GlassSection(onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val (enabled) = rememberPreference(com.mochyy.mochymusic.constants.LiquidGlassEnabledKey, defaultValue = false)
+    val (enabled) = rememberPreference(com.mochyy.mochymusic.constants.GlassEnabledKey, defaultValue = false)
     val (acrylic) = rememberPreference(com.mochyy.mochymusic.constants.AcrylicBlurKey, defaultValue = false)
     EffectCard(
         title = stringResource(R.string.customise_liquid_glass),
@@ -419,7 +417,7 @@ internal fun LiquidGlassSection(onOpen: () -> Unit, modifier: Modifier = Modifie
         onCheckedChange = { com.mochyy.mochymusic.ui.component.liquid.setGlassMaterial(context, liquid = it) },
         value = if (acrylic) stringResource(R.string.customise_acrylic_on) else null,
         onClick = onOpen,
-        preview = { LiquidGlassPreview() },
+        preview = { GlassPreview() },
         modifier = modifier,
     ) {
         Text(

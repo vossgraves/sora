@@ -41,6 +41,11 @@ internal fun PlayerStyleContent(
         PlayerStyle.BITCHORD -> com.mochyy.mochymusic.ui.player.bitchord.BitChordPlayerStyle(actions, modifier, preview)
         PlayerStyle.SPATIAL_FLOW -> com.mochyy.mochymusic.ui.player.spatialflow.SpatialFlowPlayerStyle(actions, modifier, preview)
         PlayerStyle.MODULE -> ModulePlayerStyle(actions, modifier, preview)
+        PlayerStyle.HALO -> HaloPlayerStyle(actions, modifier, preview)
+        PlayerStyle.AURORA -> AuroraPlayerStyle(actions, modifier, preview)
+        PlayerStyle.PULSE -> PulsePlayerStyle(actions, modifier, preview)
+        PlayerStyle.CUSTOM -> com.mochyy.mochymusic.ui.player.styles.custom.CustomPlayerStyle(actions, modifier, preview)
+        PlayerStyle.PAPER, PlayerStyle.STACK -> ModularPlayerStyle(style, actions, modifier, preview)
         // the flagship family is drawn by the flagship player itself (StyleFamily.Flagship)
         PlayerStyle.FLAGSHIP, PlayerStyle.TURNTABLE -> Unit
     }

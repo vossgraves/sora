@@ -588,10 +588,10 @@ internal fun DiscordStepSlider(
     val density = LocalDensity.current
 
     // the liquid glass sliders switch, when it is on, is the look of every slider in the app
-    val glass = com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass.current
+    val glass = com.mochyy.mochymusic.ui.component.liquid.LocalGlass.current
     if (glass.surface(glass.sliders)) {
         val lastIndex = values.lastIndex.coerceAtLeast(1)
-        com.mochyy.mochymusic.ui.component.liquid.LiquidGlassSlider(
+        com.mochyy.mochymusic.ui.component.liquid.GlassSlider(
             value = values.indexOf(value).coerceAtLeast(0).toFloat() / lastIndex,
             onValueChange = { fraction ->
                 latest(values[(fraction * lastIndex).roundToInt().coerceIn(0, values.lastIndex)])

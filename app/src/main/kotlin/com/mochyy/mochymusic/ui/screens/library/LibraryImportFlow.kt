@@ -337,6 +337,7 @@ private fun LibraryImportFlow(onClose: () -> Unit) {
                     CaptureWebContent(
                         startUrl = session.service.loginUrl.orEmpty(),
                         playerOrigins = session.service.playerOrigins,
+                        apiHosts = session.service.apiHosts,
                         desktopSite = session.service.desktopSite,
                         onHeader = session::onHeader,
                         onTick = { view -> session.service.onSignInTick(view, session::onApplePageProbe, session::onCookies) },

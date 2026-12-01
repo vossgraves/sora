@@ -2,7 +2,7 @@
 
 package com.mochyy.mochymusic.ui.player
 
-import com.mochyy.mochymusic.ui.component.liquid.liquidGlassSurface
+import com.mochyy.mochymusic.ui.component.liquid.glassChromeSurface
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
@@ -1929,7 +1929,7 @@ private fun SheetPillGlass(
                 else Modifier
             ),
     ) {
-        val liquid = com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass.current
+        val liquid = com.mochyy.mochymusic.ui.component.liquid.LocalGlass.current
         val liquidPill = liquid.surface(liquid.miniPlayer)
         FrostedChromeGlass(
             state = glassState,
@@ -1947,7 +1947,7 @@ private fun SheetPillGlass(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = 1f - (progressProvider() / MiniGlassOutBy).coerceIn(0f, 1f) }
-                    .liquidGlassSurface(androidx.compose.foundation.shape.RoundedCornerShape(50)),
+                    .glassChromeSurface(androidx.compose.foundation.shape.RoundedCornerShape(50)),
             )
         }
     }

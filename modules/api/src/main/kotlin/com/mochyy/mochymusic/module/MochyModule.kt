@@ -19,8 +19,8 @@ data class ModuleInfo(
     val author: String? = null,
 )
 
-/** what a module brings to mochy, one module can bring several */
-enum class ModuleFeature { AudioSource, Lyrics, Look, Metadata }
+/** what a module brings to mochy, one module can bring several; AudioProcessor is effects for the mixer, listed in the manifest's "audio" */
+enum class ModuleFeature { AudioSource, Lyrics, Look, Metadata, AudioProcessor }
 
 /** a module's own pictures: a square icon for its row and a wide banner over its page, each a link or a file path; null keeps mochy's own */
 interface ModuleArt : MochyModule {
@@ -86,7 +86,7 @@ class HttpResponse(val code: Int, val body: ByteArray, val headers: Map<String, 
 }
 
 /** The track Mochy wants to play, as Mochy knows it. */
-data class TrackQuery(
+data class TrackQuery @JvmOverloads constructor(
     val title: String,
     val artists: List<String>,
     val album: String? = null,
@@ -378,6 +378,8 @@ object LookSetting {
     const val COVER_ROUNDING = "thumbnailCornerRadius"
     /** MOTION, LEGACY, BORING or PLAIN */
     const val LYRICS_MOTION = "lyricsMotionStyle"
+    /** true or false: whether blur is enabled across mochy */
+    const val BLUR = "blur"
     /** LOW or HIGH */
     const val BLUR_QUALITY = "blurQuality"
     /** glass blur radius in px, 10 to 50 */

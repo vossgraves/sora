@@ -21,6 +21,29 @@
 
 package com.mochyy.mochymusic.ported.together.ui
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.snap
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import com.mochyy.mochymusic.ui.screens.muzo.MuzoColors
+import com.mochyy.mochymusic.ui.screens.muzo.MuzoGutter
+import com.mochyy.mochymusic.ui.screens.muzo.MuzoMaxWidth
+import com.mochyy.mochymusic.ui.utils.AppMotion
+import java.time.ZoneId
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -57,6 +80,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -67,7 +92,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
+import com.mochyy.mochymusic.ui.component.liquid.isGlassSupported
+import com.mochyy.mochymusic.ui.component.liquid.lightweightGlass
+import com.mochyy.mochymusic.ui.component.hazeSource
+import com.mochyy.mochymusic.ui.component.liquid.LocalGlass
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -196,6 +224,18 @@ fun ListenTogetherChatScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    SoraChatTheme {
+        Box(modifier.fillMaxSize().background(MuzoColors.Surface)) {
+            ChatScreenContent(onBack = onBack)
+        }
+    }
+}
+
+@Composable
+private fun ChatScreenContent(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val manager = ListenTogether.manager ?: run {
         // Nothing to chat with before the engine exists — the page stays but
@@ -222,6 +262,10 @@ fun ListenTogetherChatScreen(
     var showEmojiPicker by remember { mutableStateOf(false) }
     var showSongPicker by remember { mutableStateOf(false) }
     var jumpTargetKey by remember { mutableStateOf<String?>(null) }
+    var showMembers by remember { mutableStateOf(false) }
+    var showComposerEmoji by remember { mutableStateOf(false) }
+    val motion = AppMotion.enabled
+    val membersHaze = remember { HazeState() }
 
     // The protobuf server has no chat relay at all — its protocol carries no
     // chat message type — so the composer is replaced by an explanatory notice.
@@ -231,6 +275,7 @@ fun ListenTogetherChatScreen(
     }
 
     val lazyListState = rememberLazyListState()
+    val chatHaze = com.mochyy.mochymusic.ui.component.rememberListScrollHaze(lazyListState)
     val focusManager = LocalFocusManager.current
     val coroutineScope = rememberCoroutineScope()
     val clipboardManager = LocalClipboardManager.current
@@ -251,28 +296,6 @@ fun ListenTogetherChatScreen(
             val last = info.visibleItemsInfo.lastOrNull()?.index ?: 0
             val total = info.totalItemsCount
             total == 0 || last >= total - 2
-        }
-    }
-
-    LaunchedEffect(messages.size) {
-        manager.markChatAsRead()
-        if (messages.isNotEmpty() && atBottom) {
-            lazyListState.animateScrollToItem(messages.size - 1)
-        }
-    }
-
-    // The chat must always OPEN on the most recent message: the animated
-    // auto-follow above raced the first layout pass and lost, so long
-    // histories started stuck at the top. Wait for the first real layout,
-    // give late-arriving persisted history one settle beat, then snap.
-    LaunchedEffect(Unit) {
-        snapshotFlow { lazyListState.layoutInfo.totalItemsCount }
-            .filter { it > 0 }
-            .first()
-        delay(150)
-        val total = lazyListState.layoutInfo.totalItemsCount
-        if (total > 0) {
-            lazyListState.scrollToItem(total - 1)
         }
     }
 
@@ -299,6 +322,54 @@ fun ListenTogetherChatScreen(
     // Where the restored (persisted) history ends — the divider between the
     // older messages and this session's live conversation sits right after it.
     val lastRestoredIndex = remember(messages) { messages.indexOfLast { it.restored } }
+    val timeline = remember(messages, lastRestoredIndex) {
+        chatTimeline(messages, ZoneId.systemDefault(), lastRestoredIndex)
+    }
+
+    suspend fun scrollToLatest() {
+        if (timeline.isEmpty()) return
+        if (motion) lazyListState.animateScrollToItem(timeline.lastIndex) else lazyListState.scrollToItem(timeline.lastIndex)
+    }
+
+    val seen = remember { mutableSetOf<String>() }
+    var settled by remember { mutableStateOf(false) }
+    var unseen by remember { mutableIntStateOf(0) }
+    var lastCount by remember { mutableIntStateOf(messages.size) }
+
+    LaunchedEffect(messages.size) {
+        manager.markChatAsRead()
+        val grew = messages.size - lastCount
+        lastCount = messages.size
+        val mineJustNow = grew > 0 && messages.lastOrNull()?.let(::isOwnMessage) == true
+        if (messages.isNotEmpty() && (atBottom || mineJustNow)) {
+            scrollToLatest()
+        } else if (grew > 0 && settled) {
+            unseen += grew
+        }
+    }
+
+    LaunchedEffect(atBottom) { if (atBottom) unseen = 0 }
+
+    // The chat must always OPEN on the most recent message: the animated
+    // auto-follow above raced the first layout pass and lost, so long
+    // histories started stuck at the top. Wait for the first real layout,
+    // give late-arriving persisted history one settle beat, then snap.
+    LaunchedEffect(Unit) {
+        snapshotFlow { lazyListState.layoutInfo.totalItemsCount }
+            .filter { it > 0 }
+            .first()
+        delay(150)
+        val total = lazyListState.layoutInfo.totalItemsCount
+        if (total > 0) {
+            lazyListState.scrollToItem(total - 1)
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        delay(400)
+        manager.chatMessages.value.forEach { seen += chatMessageKey(it) }
+        settled = true
+    }
 
     fun sendMessage() {
         if (textInput.isBlank()) return
@@ -340,20 +411,23 @@ fun ListenTogetherChatScreen(
         Toast.makeText(context, R.string.listen_together_chat_play_song, Toast.LENGTH_SHORT).show()
     }
 
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .imePadding()
-            .background(MaterialTheme.colorScheme.surface),
+        modifier = Modifier
+            .widthIn(max = MuzoMaxWidth)
+            .fillMaxSize(),
     ) {
         // The page's own header: back, the chat's name, the room it belongs to.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
         ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = null)
-            }
+            com.mochyy.mochymusic.ui.screens.muzo.MuzoRoundIconButton(
+                R.drawable.arrow_back_ios,
+                stringResource(R.string.back_content_desc),
+                onBack,
+            )
+            Spacer(Modifier.width(12.dp))
             Column {
                 Text(
                     text = stringResource(R.string.ported_comments),
@@ -370,152 +444,151 @@ fun ListenTogetherChatScreen(
             }
         }
 
-        Column(
+        NowPlayingStrip(track = roomState?.currentTrack, motion = motion)
+
+        BoxWithConstraints(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
         ) {
-            if (pinnedMessages.isNotEmpty()) {
-                PinnedMessagesStack(
-                    messages = pinnedMessages,
-                    onUnpin = { pinned -> manager.setPinned(pinned, false) },
-                    onJumpTo = { pinned ->
-                        val index = messages.indexOfFirst {
-                            it.timestamp == pinned.timestamp && it.userId == pinned.userId
-                        }
-                        if (index >= 0) {
-                            jumpTargetKey = "${pinned.userId}:${pinned.timestamp}"
-                            coroutineScope.launch {
-                                // Instant (not animated) so long histories snap
-                                // straight to the pinned message; the highlight
-                                // flash below marks the target row.
-                                lazyListState.scrollToItem(index)
+            val maxBubble = (maxWidth - MuzoGutter * 2) * 0.78f
+            Column(Modifier.fillMaxSize()) {
+                if (pinnedMessages.isNotEmpty()) {
+                    PinnedMessagesStack(
+                        messages = pinnedMessages,
+                        onUnpin = { pinned -> manager.setPinned(pinned, false) },
+                        onJumpTo = { pinned ->
+                            val index = timeline.indexOfMessage(pinned)
+                            if (index >= 0) {
+                                jumpTargetKey = "${pinned.userId}:${pinned.timestamp}"
+                                coroutineScope.launch {
+                                    // Instant (not animated) so long histories snap
+                                    // straight to the pinned message; the highlight
+                                    // flash below marks the target row.
+                                    lazyListState.scrollToItem(index)
+                                }
+                            }
+                        },
+                    )
+                }
+
+                if (messages.isEmpty() && typingUsers.isEmpty()) {
+                    EmptyChatPlaceholder()
+                } else {
+                    LazyColumn(
+                        state = lazyListState,
+                        modifier = Modifier.fillMaxSize().then(
+                            with(com.mochyy.mochymusic.ui.component.liquid.LocalGlass.current) {
+                                val glassOn = (enabled || acrylic) && isGlassSupported()
+                                Modifier.hazeSource(chatHaze, alsoWhen = { glassOn })
+                            },
+                        ),
+                        // the history now renders all the way behind the composer and the
+                        // mini player; the padding is what scrolls the last message clear
+                        contentPadding = PaddingValues(
+                            start = MuzoGutter,
+                            end = MuzoGutter,
+                            top = 4.dp,
+                            bottom = chatComposerBottomPadding() + 96.dp,
+                        ),
+                    ) {
+                        items(timeline, key = { it.key }, contentType = { it::class }) { entry ->
+                            val placement = Modifier.animateItem(
+                                fadeInSpec = null,
+                                placementSpec = if (motion) spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = IntOffset.VisibilityThreshold) else null,
+                                fadeOutSpec = if (motion) tween(150) else null,
+                            )
+                            when (entry) {
+                                is ChatEntry.Day -> DaySeparator(entry.date, placement.padding(top = 16.dp, bottom = 4.dp))
+                                ChatEntry.OlderDivider -> OlderMessagesDivider(placement.padding(top = 12.dp))
+                                is ChatEntry.Msg -> {
+                                    val message = entry.message
+                                    val mine = isOwnMessage(message)
+                                    val fresh = remember(entry.key) { settled && !message.restored && seen.add(entry.key) }
+                                    MessageItem(
+                                        message = message,
+                                        isMe = mine,
+                                        myUsername = myUsername,
+                                        onReply = { replyingTo = it },
+                                        onLongPress = { pressed, bounds ->
+                                            actionTarget = MessageActionTarget(pressed, bounds, isOwnMessage(pressed), iAmHost)
+                                        },
+                                        onToggleReaction = { msg, emoji ->
+                                            manager.toggleReaction(msg, emoji)
+                                        },
+                                        onPlayTrack = ::playSharedTrack,
+                                        highlighted = jumpTargetKey == "${message.userId}:${message.timestamp}",
+                                        firstInGroup = entry.firstInGroup,
+                                        lastInGroup = entry.lastInGroup,
+                                        maxBubbleWidth = maxBubble,
+                                        modifier = placement
+                                            .padding(top = if (entry.firstInGroup) 12.dp else 3.dp)
+                                            .arrival(fresh && motion),
+                                    )
+                                }
                             }
                         }
+                    }
+                }
+            }
+
+            com.mochyy.mochymusic.ui.component.ScrollHazeBar(
+                chatHaze,
+                Modifier.align(Alignment.TopCenter).fillMaxWidth().height(28.dp),
+                tint = MuzoColors.Surface,
+            )
+
+            JumpToLatestButton(
+                visible = !atBottom && timeline.isNotEmpty(),
+                unseen = unseen,
+                motion = motion,
+                onClick = { coroutineScope.launch { scrollToLatest() } },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = MuzoGutter, bottom = 104.dp),
+            )
+        }
+    }
+
+        // The composer half: floating over the messages now — the list scrolls behind
+        // it and the mini player instead of stopping above them, and the field itself
+        // carries the app's glass material (acrylic when acrylic is on, liquid otherwise)
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(horizontal = MuzoGutter, vertical = 8.dp)
+                .padding(bottom = chatComposerBottomPadding()),
+        ) {
+            AnimatedVisibility(
+                visible = replyingTo != null || editingMessage != null,
+                enter = if (motion) expandVertically() + fadeIn() else EnterTransition.None,
+                exit = if (motion) shrinkVertically() + fadeOut() else ExitTransition.None,
+            ) {
+                val editMsg = editingMessage
+                val replyMsg = replyingTo
+                ComposerContextStrip(
+                    label = if (editMsg != null) {
+                        stringResource(R.string.listen_together_chat_edit_message)
+                    } else {
+                        stringResource(R.string.listen_together_chat_replying_to, replyMsg?.username.orEmpty())
+                    },
+                    text = editMsg?.message ?: replyMsg?.message.orEmpty(),
+                    onCancel = {
+                        if (editingMessage != null) {
+                            editingMessage = null
+                            textInput = ""
+                        }
+                        replyingTo = null
                     },
                 )
             }
 
-            if (messages.isEmpty() && typingUsers.isEmpty()) {
-                EmptyChatPlaceholder()
-            } else {
-                LazyColumn(
-                    state = lazyListState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    messages.forEachIndexed { index, message ->
-                        item(key = message.timestamp.toString() + message.userId) {
-                            MessageItem(
-                                message = message,
-                                isMe = isOwnMessage(message),
-                                myUsername = myUsername,
-                                onReply = { replyingTo = it },
-                                onLongPress = { pressed, bounds ->
-                                    actionTarget = MessageActionTarget(pressed, bounds, isOwnMessage(pressed), iAmHost)
-                                },
-                                onToggleReaction = { msg, emoji ->
-                                    manager.toggleReaction(msg, emoji)
-                                },
-                                onPlayTrack = ::playSharedTrack,
-                                highlighted = jumpTargetKey == "${message.userId}:${message.timestamp}",
-                            )
-                        }
-                        if (index == lastRestoredIndex) {
-                            item(key = "older_messages_divider") {
-                                OlderMessagesDivider()
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // The composer half — its own column so the IME resize (imePadding
-        // above) moves it with the keyboard.
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-        ) {
-            // Reply / edit preview strip
-            AnimatedVisibility(
-                visible = replyingTo != null || editingMessage != null,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
-            ) {
-                val replyMsg = replyingTo
-                val editMsg = editingMessage
-                Surface(
-                    modifier = Modifier
-                        .padding(bottom = 8.dp)
-                        .fillMaxWidth(),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    shape = RoundedCornerShape(12.dp),
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .height(IntrinsicSize.Min),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxHeight()
-                                .width(4.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    if (editMsg != null) MaterialTheme.colorScheme.tertiary
-                                    else MaterialTheme.colorScheme.primary,
-                                ),
-                        )
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(horizontal = 12.dp),
-                        ) {
-                            Text(
-                                text = if (editMsg != null) {
-                                    stringResource(R.string.listen_together_chat_edit_message)
-                                } else {
-                                    replyMsg?.username.orEmpty()
-                                },
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (editMsg != null) {
-                                    MaterialTheme.colorScheme.tertiary
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                text = editMsg?.message ?: replyMsg?.message.orEmpty(),
-                                style = MaterialTheme.typography.bodySmall,
-                                maxLines = 1,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        IconButton(onClick = {
-                            if (editingMessage != null) {
-                                editingMessage = null
-                                textInput = ""
-                            }
-                            replyingTo = null
-                        }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Close,
-                                contentDescription = null,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-
-            // Typing indicator with layered avatars
+            // Typing indicator with layered avatars; leaving composition ends its loop
             AnimatedVisibility(
                 visible = typingUsers.isNotEmpty(),
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = if (motion) expandVertically() + fadeIn() else EnterTransition.None,
+                exit = if (motion) shrinkVertically() + fadeOut() else ExitTransition.None,
             ) {
                 TypingIndicatorRow(typingUsers = typingUsers)
             }
@@ -529,34 +602,56 @@ fun ListenTogetherChatScreen(
                     },
                     onSend = ::sendMessage,
                     onShareTrack = { showSongPicker = true },
+                    onEmoji = { showComposerEmoji = true },
+                    motion = motion,
+                    glass = chatHaze.state,
                 )
             } else {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                    shape = RoundedCornerShape(28.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(24.dp))
+                        .background(MuzoColors.Raised)
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.Center,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ChatBubbleOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            text = stringResource(R.string.listen_together_chat_unsupported_server),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChatBubbleOutline,
+                        contentDescription = null,
+                        tint = MuzoColors.Muted,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        text = stringResource(R.string.listen_together_chat_unsupported_server),
+                        color = MuzoColors.Muted,
+                        fontSize = 15.sp,
+                    )
                 }
             }
         }
+    }
+
+    if (showMembers) {
+        ListenTogetherMembersSheet(
+            hazeState = membersHaze,
+            onDismiss = { showMembers = false },
+            onManage = {
+                showMembers = false
+                onBack()
+            },
+        )
+    }
+
+    if (showComposerEmoji) {
+        EmojiPickerSheet(
+            onPick = { emoji ->
+                showComposerEmoji = false
+                textInput += emoji
+            },
+            onDismiss = { showComposerEmoji = false },
+        )
     }
 
     // Anchored Instagram-style action popup over a plain dark menu chrome.
@@ -761,57 +856,125 @@ private fun ChatInputArea(
     onTextChange: (String) -> Unit,
     onSend: () -> Unit,
     onShareTrack: () -> Unit,
+    onEmoji: () -> Unit,
+    motion: Boolean,
+    glass: com.mochyy.mochymusic.ui.component.GlassState,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-        shape = RoundedCornerShape(28.dp),
+    val hint = stringResource(R.string.type_message)
+    val canSend = text.isNotBlank()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = modifier.fillMaxWidth(),
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            IconButton(onClick = onShareTrack) {
-                Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = stringResource(R.string.listen_together_chat_pick_song_title),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
+        ComposerRoundButton(
+            icon = Icons.Rounded.EmojiEmotions,
+            label = stringResource(R.string.listen_together_chat_add_emoji),
+            onClick = onEmoji,
+        )
+        BasicTextField(
+            value = text,
+            onValueChange = onTextChange,
+            textStyle = TextStyle(color = MuzoColors.Text, fontSize = 17.sp),
+            cursorBrush = SolidColor(MuzoColors.Text),
+            maxLines = 4,
+            keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { onSend() }),
+            modifier = Modifier.weight(1f).semantics { contentDescription = hint },
+            decorationBox = { field ->
+                val liquid = LocalGlass.current
+                val glassShape = RoundedCornerShape(24.dp)
+                // the input bar carries the app's own glass material: liquid when liquid is
+                // on, acrylic when acrylic is on (glassChrome switches internally), a flat
+                // raised field only when glass is off entirely
+                val fieldGlass = (liquid.enabled || liquid.acrylic) && isGlassSupported()
+                Box(Modifier.heightIn(min = 48.dp)) {
+                if (fieldGlass) {
+                    com.mochyy.mochymusic.ui.component.ChromeGlassPill(glass, glassShape, MuzoColors.Field, Modifier.matchParentSize())
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .then(if (fieldGlass) Modifier else Modifier.lightweightGlass(glassShape, MuzoColors.Raised))
+                        .padding(start = 18.dp, end = 2.dp),
+                ) {
+                    Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                        if (text.isEmpty()) Text(hint, color = MuzoColors.Muted, fontSize = 17.sp, maxLines = 1)
+                        field()
+                    }
+                    val share = stringResource(R.string.listen_together_chat_pick_song_title)
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable(role = Role.Button, onClickLabel = share, onClick = onShareTrack),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = share,
+                            tint = MuzoColors.Text,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
+                }
+            },
+        )
+        SendButton(enabled = canSend, motion = motion, onClick = onSend)
+    }
+}
 
-            OutlinedTextField(
-                value = text,
-                onValueChange = onTextChange,
-                placeholder = { Text(stringResource(R.string.type_message)) },
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = 8.dp),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Color.Transparent,
-                    unfocusedBorderColor = Color.Transparent,
-                ),
-                maxLines = 4,
-                keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { onSend() }),
-            )
+@Composable
+private fun ComposerRoundButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .background(MuzoColors.Raised)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onClick),
+    ) {
+        Icon(icon, contentDescription = label, tint = MuzoColors.Text, modifier = Modifier.size(24.dp))
+    }
+}
 
-            FloatingActionButton(
-                onClick = onSend,
-                shape = CircleShape,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(48.dp),
-                elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = stringResource(R.string.send),
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-        }
+@Composable
+private fun SendButton(enabled: Boolean, motion: Boolean, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val fill by animateColorAsState(
+        targetValue = if (enabled) MuzoColors.Text else MuzoColors.Raised,
+        animationSpec = if (motion) tween(150) else snap(),
+        label = "send-fill",
+    )
+    val tint by animateColorAsState(
+        targetValue = if (enabled) MuzoColors.OnPrimary else MuzoColors.Muted,
+        animationSpec = if (motion) tween(150) else snap(),
+        label = "send-tint",
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled && motion) 0.92f else 1f,
+        animationSpec = if (motion) tween(120) else snap(),
+        label = "send-press",
+    )
+    val label = stringResource(R.string.send)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .size(48.dp)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clip(CircleShape)
+            .background(fill)
+            .clickable(interactionSource = interaction, indication = null, enabled = enabled, role = Role.Button, onClickLabel = label, onClick = onClick),
+    ) {
+        Icon(painterResource(R.drawable.arrow_upward), contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
     }
 }
 
@@ -826,20 +989,13 @@ private fun EmptyChatPlaceholder() {
             modifier = Modifier
                 .size(120.dp)
                 .clip(CircleShape)
-                .background(
-                    androidx.compose.ui.graphics.Brush.verticalGradient(
-                        listOf(
-                            MaterialTheme.colorScheme.primaryContainer,
-                            MaterialTheme.colorScheme.secondaryContainer,
-                        ),
-                    ),
-                ),
+                .background(MuzoColors.Raised),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = Icons.Rounded.ChatBubbleOutline,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                tint = MuzoColors.Muted,
                 modifier = Modifier.size(56.dp),
             )
         }
@@ -1152,7 +1308,7 @@ internal fun MessageActionsPopup(
     val popupShape = RoundedCornerShape(18.dp)
     val frostedModifier =
         Modifier
-            .background(Color(0xF226262B), popupShape)
+            .background(MuzoColors.Raised, popupShape)
             .border(1.dp, Color.White.copy(alpha = 0.12f), popupShape)
 
     Box(
@@ -1417,9 +1573,21 @@ internal fun ReactionsRow(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         message.reactions.forEach { (emoji, users) ->
+            key(emoji) {
             val mine = myUsername != null && users.contains(myUsername)
+            val pop = remember { Animatable(1f) }
+            var counted by remember { mutableIntStateOf(users.size) }
+            LaunchedEffect(users.size) {
+                if (users.size == counted) return@LaunchedEffect
+                counted = users.size
+                if (AppMotion.enabled) {
+                    pop.animateTo(1.15f, tween(100, easing = FastOutSlowInEasing))
+                    pop.animateTo(1f, tween(100, easing = FastOutSlowInEasing))
+                }
+            }
             Surface(
                 onClick = { onToggle(emoji) },
+                modifier = Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value },
                 shape = RoundedCornerShape(999.dp),
                 color =
                     if (mine) MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)
@@ -1449,6 +1617,7 @@ internal fun ReactionsRow(
                     }
                 }
             }
+            }
         }
     }
 }
@@ -1472,6 +1641,10 @@ internal fun MessageItem(
     onToggleReaction: (ChatMessagePayload, String) -> Unit,
     onPlayTrack: (TrackInfo) -> Unit,
     highlighted: Boolean = false,
+    firstInGroup: Boolean = true,
+    lastInGroup: Boolean = true,
+    maxBubbleWidth: Dp = 300.dp,
+    modifier: Modifier = Modifier,
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -1486,40 +1659,48 @@ internal fun MessageItem(
         label = "chat-jump-highlight",
     )
 
-    val bubbleColor =
-        if (isMe) MaterialTheme.colorScheme.primaryContainer
-        else MaterialTheme.colorScheme.surfaceVariant
-    val textColor =
-        if (isMe) MaterialTheme.colorScheme.onPrimaryContainer
-        else MaterialTheme.colorScheme.onSurfaceVariant
-    val replyBgColor =
-        if (isMe) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)
+    val bubbleColor = if (isMe) MuzoColors.Selected else MuzoColors.Raised
+    val textColor = MuzoColors.Text
+    val replyBgColor = MuzoColors.Field
+    val outer = 20.dp
+    val inner = 6.dp
+    val bubbleShape = RoundedCornerShape(
+        topStart = if (!isMe && !firstInGroup) inner else outer,
+        topEnd = if (isMe && !firstInGroup) inner else outer,
+        bottomStart = if (!isMe && !lastInGroup) inner else outer,
+        bottomEnd = if (isMe && !lastInGroup) inner else outer,
+    )
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start,
     ) {
         if (!isMe) {
-            ChatAvatar(
-                userId = message.userId,
-                fallbackName = message.username,
-                size = 28.dp,
-                modifier = Modifier.align(Alignment.Top),
-            )
+            if (firstInGroup) {
+                ChatAvatar(
+                    userId = message.userId,
+                    fallbackName = message.username,
+                    size = 28.dp,
+                    modifier = Modifier.align(Alignment.Top),
+                )
+            } else {
+                Spacer(Modifier.width(28.dp))
+            }
             Spacer(modifier = Modifier.width(8.dp))
         }
 
         Column(
             horizontalAlignment = if (isMe) Alignment.End else Alignment.Start,
-            modifier = Modifier.widthIn(max = 300.dp),
+            modifier = Modifier.widthIn(max = maxBubbleWidth),
         ) {
-            if (!isMe) {
+            if (!isMe && firstInGroup) {
                 Text(
                     text = message.username,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MuzoColors.Muted,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 12.dp, bottom = 3.dp),
                 )
             }
@@ -1547,13 +1728,8 @@ internal fun MessageItem(
 
                 Surface(
                     color = bubbleColor,
-                    shape = RoundedCornerShape(
-                        topStart = 16.dp,
-                        topEnd = 16.dp,
-                        bottomStart = if (isMe) 16.dp else 4.dp,
-                        bottomEnd = if (isMe) 4.dp else 16.dp,
-                    ),
-                    tonalElevation = 2.dp,
+                    shape = bubbleShape,
+                    tonalElevation = 0.dp,
                     modifier =
                         Modifier
                             .onGloballyPositioned { coordinates ->
@@ -1597,7 +1773,7 @@ internal fun MessageItem(
                                 },
                             ),
                 ) {
-                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)) {
                         message.replyTo?.let { reply ->
                             RepliedMessagePreview(reply, replyBgColor, textColor)
                             Spacer(modifier = Modifier.height(6.dp))
@@ -1636,7 +1812,7 @@ internal fun MessageItem(
                             if (message.message.isNotBlank()) {
                                 Text(
                                     text = formatMessageWithLinks(message.message),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 17.sp, lineHeight = 22.sp),
                                     color = textColor,
                                 )
                             }
@@ -1669,8 +1845,8 @@ internal fun MessageItem(
                             }
                             Text(
                                 text = formatTime(message.timestamp),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = textColor.copy(alpha = 0.6f),
+                                color = MuzoColors.Muted,
+                                fontSize = 13.sp,
                             )
                         }
                     }
@@ -1683,7 +1859,7 @@ internal fun MessageItem(
                             Modifier
                                 .matchParentSize()
                                 .graphicsLayer { alpha = highlightAlpha }
-                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp)),
+                                .background(MaterialTheme.colorScheme.primary, bubbleShape),
                     )
                 }
             }
@@ -1705,12 +1881,16 @@ internal fun MessageItem(
 
         if (isMe) {
             Spacer(modifier = Modifier.width(8.dp))
-            ChatAvatar(
-                userId = message.userId,
-                fallbackName = message.username,
-                size = 28.dp,
-                modifier = Modifier.align(Alignment.Top),
-            )
+            if (firstInGroup) {
+                ChatAvatar(
+                    userId = message.userId,
+                    fallbackName = message.username,
+                    size = 28.dp,
+                    modifier = Modifier.align(Alignment.Top),
+                )
+            } else {
+                Spacer(Modifier.width(28.dp))
+            }
         }
     }
 }
@@ -1730,12 +1910,7 @@ internal fun SharedTrackCard(
     Surface(
         onClick = onPlay,
         shape = RoundedCornerShape(12.dp),
-        color = bubbleColor.copy(alpha = 0.65f),
-        border =
-            BorderStroke(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-            ),
+        color = if (bubbleColor == MuzoColors.Field) MuzoColors.Raised else MuzoColors.Field,
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(
@@ -1844,23 +2019,15 @@ internal fun RepliedMessagePreview(
 ) {
     Surface(
         color = replyBgColor,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(modifier = Modifier.padding(8.dp)) {
-            Box(
-                modifier =
-                    Modifier
-                        .width(3.dp)
-                        .height(28.dp)
-                        .clip(RoundedCornerShape(1.5.dp))
-                        .background(MaterialTheme.colorScheme.primary),
-            )
-            Column(modifier = Modifier.padding(start = 10.dp)) {
+        Row(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+            Column {
                 Text(
-                    text = reply.username,
+                    text = stringResource(R.string.listen_together_chat_replying_to, reply.username),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MuzoColors.Muted,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                 )
@@ -2338,4 +2505,13 @@ internal fun ShareSongPickerSheet(
             }
         }
     }
+}
+
+
+@Composable
+internal fun chatComposerBottomPadding(): androidx.compose.ui.unit.Dp {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val ime = WindowInsets.ime.getBottom(density)
+    val bars = com.mochyy.mochymusic.LocalPlayerAwareWindowInsets.current.getBottom(density)
+    return with(density) { chatBottomInset(ime, bars).toDp() }
 }

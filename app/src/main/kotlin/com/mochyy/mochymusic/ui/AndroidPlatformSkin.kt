@@ -13,9 +13,9 @@ import com.mochyy.mochymusic.ui.component.PlatformSkin
 import com.mochyy.mochymusic.ui.component.SettingsPreviewPage
 import com.mochyy.mochymusic.ui.component.SkinSlider
 import com.mochyy.mochymusic.ui.component.SkinSwitch
-import com.mochyy.mochymusic.ui.component.liquid.LiquidGlassConfig
-import com.mochyy.mochymusic.ui.component.liquid.LiquidGlassSlider
-import com.mochyy.mochymusic.ui.component.liquid.LiquidGlassSwitch
+import com.mochyy.mochymusic.ui.component.liquid.GlassConfig
+import com.mochyy.mochymusic.ui.component.liquid.GlassSlider
+import com.mochyy.mochymusic.ui.component.liquid.GlassSwitch
 import com.mochyy.mochymusic.ui.motion.columnFold
 import com.mochyy.mochymusic.ui.screens.gesture.PortedPreviewHeader
 import com.mochyy.mochymusic.ui.screens.gesture.PreviewCard
@@ -26,12 +26,12 @@ import com.mochyy.mochymusic.ui.screens.settings.previews.ProxyPreview
 import com.mochyy.mochymusic.ui.screens.settings.previews.YouTubeSyncPreview
 
 @Composable
-fun rememberAndroidPlatformSkin(glass: LiquidGlassConfig): PlatformSkin = remember(glass) {
+fun rememberAndroidPlatformSkin(glass: GlassConfig): PlatformSkin = remember(glass) {
     val switch: SkinSwitch = { checked, onCheckedChange, modifier, enabled ->
-        LiquidGlassSwitch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
+        GlassSwitch(checked = checked, onCheckedChange = onCheckedChange, modifier = modifier, enabled = enabled)
     }
     val slider: SkinSlider = { value, onValueChange, modifier, valueRange, enabled, onFinished ->
-        LiquidGlassSlider(
+        GlassSlider(
             value = value,
             onValueChange = onValueChange,
             modifier = modifier,

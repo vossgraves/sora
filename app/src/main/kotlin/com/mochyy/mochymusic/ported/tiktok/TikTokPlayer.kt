@@ -87,7 +87,7 @@ import com.mochyy.mochymusic.ported.bridge.BottomSheetPageState
 import com.mochyy.mochymusic.ported.bridge.BottomSheetState
 import com.mochyy.mochymusic.ported.bridge.MenuState
 import com.mochyy.mochymusic.ported.bridge.PlatformBackdrop
-import com.mochyy.mochymusic.ported.bridge.rememberLiquidGlassEnabled
+import com.mochyy.mochymusic.ported.bridge.rememberGlassEnabled
 import com.mochyy.mochymusic.ported.bridge.layerBackdrop
 import com.mochyy.mochymusic.ported.bridge.rememberBackdrop
 import com.mochyy.mochymusic.ported.bridge.AnchoredLyricsOverflowMenu
@@ -217,7 +217,7 @@ fun TikTokPlayerContent(
                     .Builder(prefetchContext)
                     .data(sized)
                     .memoryCacheKey(sized)
-                    .diskCacheKey(sized)
+                    .diskCacheKey(com.mochyy.mochymusic.utils.stableImageKey(url))
                     .diskCachePolicy(CachePolicy.ENABLED)
                     .networkCachePolicy(CachePolicy.ENABLED)
                     .build(),
@@ -324,7 +324,7 @@ fun TikTokPlayerContent(
     )
 
     val popupBackdrop: PlatformBackdrop? =
-        if (rememberLiquidGlassEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (rememberGlassEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             rememberBackdrop(Color.Transparent)
         } else {
             null

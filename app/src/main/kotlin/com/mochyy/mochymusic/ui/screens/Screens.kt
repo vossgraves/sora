@@ -43,8 +43,17 @@ sealed class Screens(
     )
 
     companion object {
+        // the top-level routes back-to-main returns to; the visible tab bar comes from navBarTabs()
         val MainScreens = listOf(Home, Search, Library, Settings)
     }
+
+    object ListenTogether : Screens(
+        titleId = R.string.ported_listen_together,
+        iconIdInactive = R.drawable.connect_people,
+        iconIdActive = R.drawable.connect_people,
+        route = "listen_together"
+    )
+
 }
 
 enum class NavigationTab {

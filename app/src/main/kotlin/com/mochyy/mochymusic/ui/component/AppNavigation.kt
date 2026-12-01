@@ -2,7 +2,7 @@
 
 package com.mochyy.mochymusic.ui.component
 
-import com.mochyy.mochymusic.ui.component.liquid.liquidGlassSurface
+import com.mochyy.mochymusic.ui.component.liquid.glassChromeSurface
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
@@ -145,7 +145,6 @@ private val RouteOwners: List<Pair<String, String>> = listOf(
     "import_tunemymusic" to "settings",
     "import_progress" to "settings",
     "youtube_sync" to "settings",
-    "youtube_login" to "settings",
     "account_import/" to "settings",
     "equalizer" to "settings",
 )
@@ -327,7 +326,7 @@ fun AppNavigationBar(
         { bar: Size -> pill.forGlass(bar, with(density) { NavRowPadding.toPx() }, tabCount, density) }
     }
 
-    val liquid = com.mochyy.mochymusic.ui.component.liquid.LocalLiquidGlass.current
+    val liquid = com.mochyy.mochymusic.ui.component.liquid.LocalGlass.current
     val liquidBar = liquid.surface(liquid.navBar)
     val style = rememberNavBarStyle()
     // the dimension dials shape whichever bar is drawing: the corner never runs past the
@@ -364,7 +363,7 @@ fun AppNavigationBar(
                     Modifier
                         .fillMaxSize()
                         .then(if (style.surfaceAlpha < 1f) Modifier.graphicsLayer { alpha = style.surfaceAlpha } else Modifier)
-                        .liquidGlassSurface(barShape),
+                        .glassChromeSurface(barShape),
                 )
             } else {
                 FrostedChromeGlass(

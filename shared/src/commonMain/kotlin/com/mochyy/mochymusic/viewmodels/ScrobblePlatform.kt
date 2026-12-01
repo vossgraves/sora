@@ -14,6 +14,7 @@ interface ScrobblePlatform {
     fun accounts(preferences: Preferences): Map<String, String>
 
     suspend fun signIn(site: String, username: String, password: String): String
+    suspend fun signInWithToken(site: String, token: String): String = error("this service signs in with a password")
     suspend fun signOut(site: String)
 
     /** true when every waiting play went out */

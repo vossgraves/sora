@@ -16,6 +16,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.mochyy.mochymusic.ui.component.liquid.GlassSlider
+import com.mochyy.mochymusic.ui.component.liquid.LocalGlass
 import kotlin.math.roundToInt
 
 /** A settings slider that uses the player's default rounded seek-bar treatment. */

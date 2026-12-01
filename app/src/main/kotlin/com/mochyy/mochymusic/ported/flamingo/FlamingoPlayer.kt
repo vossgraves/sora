@@ -214,12 +214,12 @@ import com.mochyy.mochymusic.ported.bridge.PlayerConnection
 import com.mochyy.mochymusic.ported.bridge.BottomSheetPageState
 import com.mochyy.mochymusic.ported.bridge.BottomSheetState
 import com.mochyy.mochymusic.ported.bridge.LyricsEnhanced
-import com.mochyy.mochymusic.ported.bridge.LocalLiquidGlassTuning
+import com.mochyy.mochymusic.ported.bridge.LocalGlassTuning
 import com.mochyy.mochymusic.ported.bridge.LocalMenuState
 import com.mochyy.mochymusic.ported.bridge.PlatformBackdrop
 import com.mochyy.mochymusic.ported.bridge.layerBackdrop
 import com.mochyy.mochymusic.ported.bridge.rememberBackdrop
-import com.mochyy.mochymusic.ported.bridge.rememberLiquidGlassEnabled
+import com.mochyy.mochymusic.ported.bridge.rememberGlassEnabled
 import com.mochyy.mochymusic.ported.bridge.AnchoredLyricsOverflowMenu
 import com.mochyy.mochymusic.ported.bridge.PlayerMenu
 import com.mochyy.mochymusic.ported.bridge.rememberCastPlayerMenuAction
@@ -768,7 +768,7 @@ fun FlamingoPlayerContent(
         var showAnchoredLyricsMenu by remember { mutableStateOf(false) }
         var moreIconBounds by remember { mutableStateOf(Rect.Zero) }
 
-        val glassAvailable = rememberLiquidGlassEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+        val glassAvailable = rememberGlassEnabled() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
         val popupBackdrop: PlatformBackdrop? =
             if (glassAvailable) {
                 rememberBackdrop(Color.Transparent)
@@ -1935,7 +1935,7 @@ private fun FlamingoPopupPanel(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val glassTuning = LocalLiquidGlassTuning.current
+    val glassTuning = LocalGlassTuning.current
     val frostedBlurModifier =
         remember(backdrop, glassTuning) {
             if (backdrop != null) {

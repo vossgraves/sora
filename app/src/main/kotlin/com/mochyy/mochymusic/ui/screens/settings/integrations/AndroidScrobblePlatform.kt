@@ -23,6 +23,9 @@ class AndroidScrobblePlatform(
     override suspend fun signIn(site: String, username: String, password: String): String =
         scrobbler.signIn(siteOf(site), username, password)
 
+    override suspend fun signInWithToken(site: String, token: String): String =
+        scrobbler.signInWithToken(siteOf(site), token)
+
     override suspend fun signOut(site: String) = scrobbler.signOut(siteOf(site))
 
     override suspend fun send(): Boolean = scrobbler.send()

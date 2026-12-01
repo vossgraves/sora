@@ -1,5 +1,3 @@
-// AccountModels.kt
-
 package com.mochyy.mochymusic.importer.account
 
 import com.mochyy.mochymusic.importer.ImportedTrack
@@ -9,10 +7,20 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 
-/**
- * The playlist called [name] here, for a Re-sync that has no id to go by. Importing a second
- * playlist with a name already taken calls it "Chill (2)", so that ending is tried without too.
- */
+
+data class RemotePlaylist(
+    val id: String,
+    val name: String,
+    val trackCount: Int?,
+    val subtitle: String? = null,
+    // goes into liked songs instead of becoming a playlist
+    val isLiked: Boolean = false,
+    // the account's whole song library rather than a playlist, goes straight into library songs
+    val isLibrary: Boolean = false,
+    val coverUrl: String? = null,
+)
+
+// matches a playlist by name for a re-sync without a saved id, trying without a duplicate suffix too
 internal fun List<RemotePlaylist>.named(name: String): RemotePlaylist? {
     val plain = name.replace(Regex("""\s\(\d+\)$"""), "")
     return firstOrNull { it.name == name }
@@ -20,10 +28,10 @@ internal fun List<RemotePlaylist>.named(name: String): RemotePlaylist? {
         ?: firstOrNull { it.name.equals(plain, ignoreCase = true) }
 }
 
-/** A signed-in account's library, read on demand. */
+// a signed-in account's library, read on demand
 interface AccountLibrary {
     val accountName: String?
-    /** The account's own picture, to start the Mochy profile from. */
+    // the account's own picture, to start the mochy profile from
     val accountPhotoUrl: String? get() = null
     suspend fun playlists(): List<RemotePlaylist>
     suspend fun tracks(playlist: RemotePlaylist): List<ImportedTrack>
@@ -31,49 +39,42 @@ interface AccountLibrary {
 
 class AccountImportException(message: String, val signedOut: Boolean = false) : Exception(message)
 
-/** The service asked us to slow down; try connecting again after [seconds]. */
+// the service asked us to slow down or wait for more page data before trying again
 class AccountRetryLater(val seconds: Long) : Exception()
 
-/**
- * Desktop Chrome: Tidal's web player refuses phones, and Spotify's phone site has no library. Also
- * sent with the requests that read Spotify's library the way its web player does.
- */
+// desktop chrome user agent used for tidal and spotify's desktop web player
 internal const val DESKTOP_USER_AGENT =
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
 
-/**
- * The pseudo header under which the sign-in page reports a query Spotify's web player made, as JSON
- * {name, hash, variables, url, post}, so the app can send the same query for the rest of a list.
- */
+// pseudo header carrying a captured spotify pathfinder query as json
 const val WEB_PLAYER_QUERY_HEADER = "mochy-web-player-query"
 
-/** One query the web player was seen making, ready to be sent again with other variables. */
+// pseudo header carrying spotify's /api/token or page session json so we know if a token is real or anonymous
+const val SPOTIFY_TOKEN_HEADER = "mochy-spotify-token"
+
+// one query the web player was seen making or that was extracted from its script bundle
 class WebPlayerQuery(
     val name: String,
     val hash: String,
     val variables: JsonObject,
     val url: String,
     val post: Boolean,
-    /**
-     * Read out of the web player's script rather than seen being sent, so [variables] are our own
-     * defaults. A query the page actually sends replaces it.
-     */
+    // true when read out of the bundle script rather than seen live on the wire
     val guessed: Boolean = false,
     val seenAtMs: Long = System.currentTimeMillis(),
 )
 
-/**
- * Session details seen while the user signs in on the service's own web page: the bearer tokens
- * its web player sends, and Apple's music-user token. Each one is tried once against the API;
- * tokens from before sign-in (anonymous) simply fail that check.
- */
+// session tokens, client headers and pathfinder queries captured while the user signs in
 class CapturedCredentials {
     private val bearers = LinkedHashMap<String, String>()
-    /** When each token was first seen. */
     private val bearerSeenAt = HashMap<String, Long>()
+    private val verifiedUserTokens = LinkedHashSet<String>()
+    private val anonymousTokens = HashSet<String>()
     private val tried = HashSet<String>()
     private val sessionHeaders = HashMap<String, String>()
     private val queries = LinkedHashMap<String, WebPlayerQuery>()
+    private var spotifyClientId: String? = null
+    private var spotifyClientVersion: String? = null
 
     @Volatile var appleUserToken: String? = null
         private set
@@ -86,33 +87,75 @@ class CapturedCredentials {
                 val token = trimmed.substring(7).trim()
                 if (token.length < 20) return
                 synchronized(this) {
-                    bearers.remove(token)
-                    bearers[token] = hostOf(url)
-                    bearerSeenAt.getOrPut(token) { System.currentTimeMillis() }
-                    while (bearers.size > MAX_TOKENS) {
-                        val oldest = bearers.keys.first()
-                        bearers.remove(oldest)
-                        bearerSeenAt.remove(oldest)
-                    }
+                    if (token in anonymousTokens) return
+                    recordBearerLocked(token, hostOf(url))
                 }
             }
             "media-user-token" -> if (trimmed.length >= 20) appleUserToken = trimmed
             "client-token", "app-platform", "spotify-app-version" ->
                 if (trimmed.isNotEmpty()) synchronized(this) { sessionHeaders[name.trim().lowercase()] = trimmed }
+            SPOTIFY_TOKEN_HEADER -> parseSpotifyToken(trimmed)
             WEB_PLAYER_QUERY_HEADER -> parseQuery(trimmed)?.let { query ->
                 synchronized(this) {
                     val known = queries[query.name]
-                    // the first one sent wins; one sent beats one read out of the script
+                    // a live query seen on the network always replaces one guessed from a script bundle
                     if (known == null || (known.guessed && !query.guessed)) queries[query.name] = query
                 }
             }
         }
     }
 
-    /** The web player's own client headers (client-token, app-platform, spotify-app-version). */
+    // lets the connector cache a freshly minted client-token so every follow-up request reuses it
+    fun putSessionHeader(name: String, value: String) {
+        val key = name.trim().lowercase()
+        val cleaned = value.trim()
+        if (key.isEmpty() || cleaned.isEmpty()) return
+        synchronized(this) { sessionHeaders[key] = cleaned }
+    }
+
+    private fun parseSpotifyToken(raw: String) {
+        val json = AccountHttp.parse(raw) ?: return
+        synchronized(this) {
+            json.string("clientId")?.takeIf { it.isNotBlank() }?.let { spotifyClientId = it }
+            json.string("clientVersion")?.takeIf { it.isNotBlank() }?.let { spotifyClientVersion = it }
+            val token = json.string("token")?.trim()?.takeIf { it.length >= 20 } ?: return
+            val anonymous = (json["anonymous"] as? JsonPrimitive)?.booleanOrNull
+            if (anonymous == true) {
+                anonymousTokens += token
+                verifiedUserTokens.remove(token)
+                bearers.remove(token)
+                bearerSeenAt.remove(token)
+                return
+            }
+            anonymousTokens.remove(token)
+            if (anonymous == false) {
+                verifiedUserTokens.remove(token)
+                verifiedUserTokens += token
+            }
+            recordBearerLocked(token, "open.spotify.com")
+        }
+    }
+
+    private fun recordBearerLocked(token: String, host: String) {
+        bearers.remove(token)
+        bearers[token] = host
+        bearerSeenAt.getOrPut(token) { System.currentTimeMillis() }
+        while (bearers.size > MAX_TOKENS) {
+            val oldest = bearers.keys.first()
+            bearers.remove(oldest)
+            bearerSeenAt.remove(oldest)
+            verifiedUserTokens.remove(oldest)
+        }
+    }
+
+    // web player client headers such as client-token, app-platform and spotify-app-version
     fun sessionHeaders(): Map<String, String> = synchronized(this) { HashMap(sessionHeaders) }
 
-    /** The first query seen under each name, in the order they were seen. */
+    fun spotifyClientId(): String? = synchronized(this) { spotifyClientId }
+
+    fun spotifyClientVersion(): String? = synchronized(this) { spotifyClientVersion }
+
+    // first query seen under each name, preferring live captures over bundle-extracted ones
     fun queries(): List<WebPlayerQuery> = synchronized(this) { queries.values.toList() }
 
     private fun parseQuery(raw: String): WebPlayerQuery? {
@@ -127,23 +170,57 @@ class CapturedCredentials {
         )
     }
 
-    /** Newest first; a token whose request had no readable host counts for every service. */
+    // newest first, skipping tokens already marked dead or confirmed anonymous
     fun untriedBearers(hostSuffix: String): List<String> = synchronized(this) {
-        bearers.entries.filter { (token, host) -> token !in tried && (host.isEmpty() || host.endsWith(hostSuffix)) }
-            .map { it.key }
-            .asReversed()
+        val ordered = LinkedHashSet<String>()
+        verifiedUserTokens.toList().asReversed().forEach { token ->
+            val host = bearers[token].orEmpty()
+            if (token !in tried && token !in anonymousTokens && (host.isEmpty() || host.endsWith(hostSuffix))) {
+                ordered += token
+            }
+        }
+        bearers.entries.toList().asReversed().forEach { (token, host) ->
+            if (token !in tried && token !in anonymousTokens && (host.isEmpty() || host.endsWith(hostSuffix))) {
+                ordered += token
+            }
+        }
+        ordered.toList()
     }
 
     fun newestBearer(hostSuffix: String): String? = synchronized(this) {
-        bearers.entries.lastOrNull { (_, host) -> host.isEmpty() || host.endsWith(hostSuffix) }?.key
+        verifiedUserTokens.lastOrNull { token ->
+            val host = bearers[token].orEmpty()
+            token !in anonymousTokens && (host.isEmpty() || host.endsWith(hostSuffix))
+        } ?: bearers.entries.lastOrNull { (token, host) ->
+            token !in anonymousTokens && (host.isEmpty() || host.endsWith(hostSuffix))
+        }?.key
     }
 
-    /** Every token seen for [hostSuffix], tried or not, newest first. */
+    // every non-anonymous token seen for hostSuffix, verified user tokens first, newest first
     fun bearers(hostSuffix: String): List<String> = synchronized(this) {
-        bearers.entries.filter { (_, host) -> host.isEmpty() || host.endsWith(hostSuffix) }.map { it.key }.asReversed()
+        val ordered = LinkedHashSet<String>()
+        verifiedUserTokens.toList().asReversed().forEach { token ->
+            val host = bearers[token].orEmpty()
+            if (token !in anonymousTokens && (host.isEmpty() || host.endsWith(hostSuffix))) ordered += token
+        }
+        bearers.entries.toList().asReversed().forEach { (token, host) ->
+            if (token !in anonymousTokens && (host.isEmpty() || host.endsWith(hostSuffix))) ordered += token
+        }
+        ordered.toList()
     }
 
-    /** How long ago [token] was first seen; 0 for one never seen. */
+    fun isVerifiedUserToken(token: String): Boolean = synchronized(this) { token in verifiedUserTokens }
+
+    fun markAnonymous(token: String) {
+        synchronized(this) {
+            anonymousTokens += token
+            verifiedUserTokens.remove(token)
+            bearers.remove(token)
+            bearerSeenAt.remove(token)
+        }
+    }
+
+    // how long ago token was first seen, or 0 for one never seen
     fun bearerAgeMs(token: String): Long = synchronized(this) {
         bearerSeenAt[token]?.let { System.currentTimeMillis() - it } ?: 0
     }
@@ -158,9 +235,13 @@ class CapturedCredentials {
         synchronized(this) {
             bearers.clear()
             bearerSeenAt.clear()
+            verifiedUserTokens.clear()
+            anonymousTokens.clear()
             tried.clear()
             sessionHeaders.clear()
             queries.clear()
+            spotifyClientId = null
+            spotifyClientVersion = null
         }
         appleUserToken = null
     }
@@ -173,8 +254,7 @@ class CapturedCredentials {
     }
 }
 
-/** Turns captured credentials into a library once they belong to a signed-in account. */
+// turns captured credentials into a library once they belong to a signed-in account
 interface AccountConnector {
-    /** Null while nothing captured works yet. */
     suspend fun connect(credentials: CapturedCredentials): AccountLibrary?
 }

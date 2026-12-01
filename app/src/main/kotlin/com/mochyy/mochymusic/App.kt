@@ -13,15 +13,15 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import coil3.ImageLoader
+import coil3.bitmapFactoryMaxParallelism
 import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.memory.MemoryCache
 import coil3.svg.SvgDecoder
-import coil3.request.CachePolicy
 import coil3.request.allowHardware
-import coil3.request.crossfade
+import coil3.request.transitionFactory
 import com.music.innertube.YouTube
 import com.music.innertube.models.IpVersion
 import com.music.innertube.models.YouTubeLocale
@@ -31,12 +31,14 @@ import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.i18n.AppLanguage
 import com.mochyy.mochymusic.lyrics.JapaneseLanguagePackManager
 import com.mochyy.mochymusic.extensions.toEnum
+import com.mochyy.mochymusic.ui.theme.AppFonts
 import com.mochyy.mochymusic.utils.CrashReporter
 import com.mochyy.mochymusic.utils.PreferencesCache
 import com.mochyy.mochymusic.utils.cipher.CipherDeobfuscator
 import com.mochyy.mochymusic.utils.dataStore
 import com.mochyy.mochymusic.utils.AppProxy
 import com.mochyy.mochymusic.utils.BotDetectionMitigator
+import com.mochyy.mochymusic.utils.isMainProcess
 import com.mochyy.mochymusic.utils.reportException
 import dagger.hilt.android.HiltAndroidApp
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +48,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import timber.log.Timber
 import javax.inject.Inject
@@ -75,6 +76,15 @@ class App : Application(), SingletonImageLoader.Factory {
     // only built once a tv is paired, it pulls in the downloads
     @Inject
     lateinit var phoneLink: dagger.Lazy<com.mochyy.mochymusic.link.phone.PhoneLinkHost>
+
+    @Inject
+    lateinit var importService: dagger.Lazy<com.mochyy.mochymusic.importer.MusicImportService>
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // a profile switch moves the data folders, so it happens before any content provider or preference opens a file
+        com.mochyy.mochymusic.profiles.ProfileSwap.applyPending(this)
+    }
 
     override fun onCreate() {
         // init random-key vault first so transfer restore and settings can use it right away
@@ -113,13 +123,26 @@ class App : Application(), SingletonImageLoader.Factory {
                 override fun onStart(owner: LifecycleOwner) = JapaneseLanguagePackManager.onForeground()
             })
         }
+        com.mochyy.mochymusic.profiles.ProfileIdentity.start(this, applicationScope)
+        if (!isTelevision() && isMainProcess(this)) AppFonts.start(this, applicationScope)
         applicationScope.launch(Dispatchers.IO) { com.mochyy.mochymusic.utils.CrashReporter.exportPending(this@App) }
+        applicationScope.launch(Dispatchers.IO) {
+            var first = true
+            var prev: String? = null
+            com.mochyy.mochymusic.muzo.MuzoSession.tokenFlow(this@App).collect { next ->
+                if (com.mochyy.mochymusic.muzo.MuzoRestore.isFreshSignIn(prev, next, first)) {
+                    launch { runCatching { com.mochyy.mochymusic.muzo.MuzoRestore.run(this@App, importService.get(), musicDatabase) } }
+                }
+                first = false
+                prev = next
+            }
+        }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             applicationScope.launch(Dispatchers.Default) {
                 val prefs = dataStore.data.first()
-                val glassSurface = listOf(LiquidGlassNavBarKey, LiquidGlassMiniPlayerKey, LiquidGlassSlidersKey, LiquidGlassTogglesKey)
+                val glassSurface = listOf(GlassNavBarKey, GlassMiniPlayerKey, GlassSlidersKey, GlassTogglesKey)
                     .any { prefs[it] == true }
-                if (prefs[LiquidGlassEnabledKey] == true && glassSurface) com.kyant.backdrop.prewarmBackdropShaders()
+                if (prefs[GlassEnabledKey] == true && glassSurface) com.kyant.backdrop.prewarmBackdropShaders()
             }
         }
         // tokens saved before the vault existed are sealed on the first start after the update
@@ -201,8 +224,9 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         applicationScope.launch(Dispatchers.IO) {
-            // a paired device can reach this phone again as soon as mochy is up, after the intro has had the main thread
-            if (isTelevision() || !com.mochyy.mochymusic.link.phone.PhoneLinkHost.hasPairedDevices(this@App)) return@launch
+            // only boot the background link service at process start when the user opted in and a paired tv needs it;
+            // otherwise MainActivity.onStart brings the link up while on screen and tears it down when closed
+            if (isTelevision() || !com.mochyy.mochymusic.link.phone.PhoneLinkHost.shouldStartInBackground(this@App)) return@launch
             com.mochyy.mochymusic.ui.launch.LaunchGate.awaitIntro()
             phoneLink.get().refresh()
             com.mochyy.mochymusic.link.phone.PhoneLinkService.start(this@App)
@@ -411,14 +435,28 @@ class App : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader {
         // read from the already-warmed preferences cache so the first image never blocks the main thread
         val cacheSize = com.mochyy.mochymusic.utils.PreferencesCache.current(dataStore)[MaxImageCacheSizeKey] ?: 512
+        val decoders = com.mochyy.mochymusic.playback.DownloadThreads.thumbnailDecoders(Runtime.getRuntime().availableProcessors())
         return ImageLoader.Builder(this).apply {
+            bitmapFactoryMaxParallelism(decoders)
+            decoderCoroutineContext(kotlinx.coroutines.Dispatchers.IO.limitedParallelism(decoders))
+            if (BuildConfig.DEBUG) {
+                eventListener(
+                    object : coil3.EventListener() {
+                        override fun onSuccess(request: coil3.request.ImageRequest, result: coil3.request.SuccessResult) {
+                            Timber.tag("Covers").d("%s %s", result.dataSource, request.diskCacheKey ?: request.data)
+                        }
+                    },
+                )
+            }
             components {
                 add(coil3.network.okhttp.OkHttpNetworkFetcherFactory(callFactory = { AppProxy.sharedClient }))
                 add(SvgDecoder.Factory())
+                add(com.mochyy.mochymusic.telegram.TelegramThumbnailFetcher.Factory())
+                add(com.mochyy.mochymusic.utils.StableImageCache)
                 add(com.mochyy.mochymusic.utils.ImageRetry)
             }
             // covers ease in as they arrive; coil skips the fade for ones already in memory, so scrolling back never flickers
-            crossfade(150)
+            transitionFactory(com.mochyy.mochymusic.utils.NetworkCrossfade(150))
             allowHardware(Build.VERSION.SDK_INT >= Build.VERSION_CODES.P)
 
             memoryCache {
@@ -428,16 +466,12 @@ class App : Application(), SingletonImageLoader.Factory {
                     .maxSizePercent(context, 0.25)
                     .build()
             }
-            if (cacheSize == 0) {
-                diskCachePolicy(CachePolicy.DISABLED)
-            } else {
-                diskCache(
-                    DiskCache.Builder()
-                        .directory(cacheDir.resolve("coil"))
-                        .maxSizeBytes(cacheSize * 1024 * 1024L)
-                        .build()
-                )
-            }
+            diskCache(
+                DiskCache.Builder()
+                    .directory(cacheDir.resolve("coil"))
+                    .maxSizeBytes(com.mochyy.mochymusic.utils.imageDiskCacheMb(cacheSize) * 1024 * 1024L)
+                    .build()
+            )
         }.build()
     }
 
@@ -470,13 +504,22 @@ class App : Application(), SingletonImageLoader.Factory {
             com.mochyy.mochymusic.importer.PendingYouTubeLikes.clear(context)
             com.mochyy.mochymusic.importer.PlaylistAddedHere.clearAll(context)
 
-            Timber.d("forgetAccount: Clearing WebView CookieManager")
+            Timber.d("forgetAccount: Clearing WebView CookieManager & WebStorage")
             withContext(Dispatchers.Main) {
                 android.webkit.CookieManager.getInstance().apply {
                     removeAllCookies { removed ->
                         Timber.d("forgetAccount: CookieManager.removeAllCookies callback: removed=$removed")
                     }
                     flush()
+                }
+                android.webkit.WebStorage.getInstance().apply {
+                    listOf(
+                        "https://music.youtube.com",
+                        "https://www.youtube.com",
+                        "https://youtube.com",
+                        "https://accounts.google.com",
+                        "https://google.com",
+                    ).forEach { origin -> runCatching { deleteOrigin(origin) } }
                 }
             }
             Timber.d("forgetAccount: Logout process complete")

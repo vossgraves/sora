@@ -52,6 +52,7 @@ import com.mochyy.mochymusic.di.DownloadCache
 import com.mochyy.mochymusic.ui.utils.resize
 import com.mochyy.mochymusic.utils.YTPlayerUtils
 import com.mochyy.mochymusic.utils.enumPreference
+import com.mochyy.mochymusic.utils.youtubeIdOrNull
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.DelicateCoroutinesApi
@@ -269,7 +270,7 @@ constructor(
             Executor(Runnable::run)
         ).apply {
             // the queue starts as fast as the settings ask and follows their changes live (see the collector in init)
-            maxParallelDownloads = context.dataStore[MaxParallelDownloadsKey] ?: DEFAULT_PARALLEL_DOWNLOADS
+            maxParallelDownloads = DownloadThreads.clamp(context.dataStore[MaxParallelDownloadsKey])
             minRetryCount = 5
             addListener(
                 object : DownloadManager.Listener {
@@ -343,7 +344,7 @@ constructor(
         scope.launch {
             context.dataStore.data
                 .map {
-                    (it[MaxParallelDownloadsKey] ?: DEFAULT_PARALLEL_DOWNLOADS) to
+                    DownloadThreads.clamp(it[MaxParallelDownloadsKey]) to
                         (it[DownloadSpeedLimitKbKey] ?: 0)
                 }
                 .distinctUntilChanged()
@@ -438,7 +439,7 @@ constructor(
             artists = song?.artists?.map { it.name }.orEmpty(),
             album = song?.song?.albumName ?: song?.album?.title,
             durationMs = song?.song?.duration?.takeIf { it > 0 }?.times(1000L),
-            videoId = mediaId,
+            videoId = com.mochyy.mochymusic.utils.youtubeIdOrNull(mediaId),
         )
         val route = runBlocking(Dispatchers.IO) { sourceModules.downloadRoute(track, failedProviders[mediaId].orEmpty()) }
         val (module, stream) = route as? SourceModules.Route.Module ?: run {
@@ -619,6 +620,5 @@ constructor(
         const val LOG_TAG = "MochyDownload"
 
         /** twice media3's own 3: an album comes down together instead of three at a time */
-        const val DEFAULT_PARALLEL_DOWNLOADS = 6
     }
 }

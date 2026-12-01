@@ -7,11 +7,19 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
 import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
+import com.mochyy.mochymusic.modules.security.SecretGuard
+import com.mochyy.mochymusic.ui.screens.settings.importsync.hideAppIdentity
 import com.mochyy.mochymusic.utils.followAppProxy
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicReference
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +52,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 object SpotifyCanvasProvider {
     const val PlayerOrigin = "https://open.spotify.com"
     private const val SignedInCookie = "sp_dc"
-    private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+    private const val UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36"
     private const val APP_UA = "Spotify/9.0.34.593 iOS/18.4 (iPhone15,3)"
     private const val BRIDGE = "MochySpotifyBridge"
     // last hash that worked, used when we cant find a newer one
@@ -93,11 +101,15 @@ object SpotifyCanvasProvider {
 
     // the sign-in cookie spotify set in this app's web views, null while nobody is signed in
     fun signedInCookie(): String? = runCatching {
-        CookieManager.getInstance().getCookie(PlayerOrigin).orEmpty().split(';')
-            .map { it.trim() }
-            .firstOrNull { it.substringBefore('=') == SignedInCookie }
-            ?.substringAfter('=')
-            ?.takeIf { it.isNotBlank() }
+        val manager = CookieManager.getInstance()
+        listOf(PlayerOrigin, "https://accounts.spotify.com", "https://spotify.com").firstNotNullOfOrNull { origin ->
+            manager.getCookie(origin).orEmpty().split(';')
+                .map { it.trim() }
+                .firstOrNull { it.substringBefore('=').trim() == SignedInCookie }
+                ?.substringAfter('=', "")
+                ?.trim()
+                ?.takeIf { it.isNotBlank() }
+        }
     }.getOrNull()
 
     // right after signing in, so the first song already finds a token waiting
@@ -115,6 +127,7 @@ object SpotifyCanvasProvider {
         cachedClientToken = null
         failedFor = null
         misses.clear()
+        SecretGuard.clear("spotify_canvas")
     }
 
     // never waits for a token: without a fresh one this song skips spotify and one is fetched in the background
@@ -164,6 +177,7 @@ object SpotifyCanvasProvider {
                 tokenExp = h.expiresAt
                 h.clientId?.let { clientId = it }
                 cachedClientToken = null
+                SecretGuard.register("spotify_canvas", cookie, h.token)
             } finally {
                 harvesting = false
             }
@@ -177,20 +191,38 @@ object SpotifyCanvasProvider {
         // only spotify's own saved data goes, so the page asks for a new token instead of reusing one
         runCatching { WebStorage.getInstance().deleteOrigin(PlayerOrigin) }
         var view: WebView? = null
+        val currentUrl = AtomicReference<String?>(null)
         return try {
             view = WebView(context).apply {
                 settings.javaScriptEnabled = true
                 settings.domStorageEnabled = true
+                settings.allowFileAccess = false
+                settings.allowContentAccess = false
+                @Suppress("DEPRECATION")
+                settings.allowFileAccessFromFileURLs = false
+                @Suppress("DEPRECATION")
+                settings.allowUniversalAccessFromFileURLs = false
+                settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 settings.userAgentString = UA
+                hideAppIdentity()
                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                addJavascriptInterface(Bridge(done), BRIDGE)
+                addJavascriptInterface(Bridge(done, currentUrl), BRIDGE)
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                    runCatching { WebViewCompat.addDocumentStartJavaScript(this, HOOK, setOf(PlayerOrigin)) }
+                }
                 webViewClient = object : WebViewClient() {
+                    override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean {
+                        return request.url?.scheme?.lowercase() != "https"
+                    }
+
                     override fun onPageStarted(v: WebView, url: String?, icon: Bitmap?) {
-                        v.evaluateJavascript(HOOK, null)
+                        currentUrl.set(url)
+                        if (isSpotifyPlayerUrl(url)) v.evaluateJavascript(HOOK, null)
                     }
 
                     override fun onPageFinished(v: WebView, url: String?) {
-                        v.evaluateJavascript(HOOK, null)
+                        currentUrl.set(url)
+                        if (isSpotifyPlayerUrl(url)) v.evaluateJavascript(HOOK, null)
                     }
                 }
                 loadUrl("$PlayerOrigin/")
@@ -209,9 +241,19 @@ object SpotifyCanvasProvider {
         }
     }
 
-    private class Bridge(private val done: CompletableDeferred<Harvest?>) {
+    private fun isSpotifyPlayerUrl(url: String?): Boolean {
+        val uri = runCatching { java.net.URI(url ?: return false) }.getOrNull() ?: return false
+        return uri.scheme.equals("https", ignoreCase = true) &&
+            uri.host.equals("open.spotify.com", ignoreCase = true)
+    }
+
+    private class Bridge(
+        private val done: CompletableDeferred<Harvest?>,
+        private val currentUrl: AtomicReference<String?>,
+    ) {
         @JavascriptInterface
         fun onTokenPayload(payload: String?) {
+            if (!isSpotifyPlayerUrl(currentUrl.get())) return
             if (payload.isNullOrBlank() || done.isCompleted) return
             runCatching {
                 val o = json.parseToJsonElement(payload).jsonObject
@@ -243,7 +285,7 @@ object SpotifyCanvasProvider {
     """.trimIndent()
 
     private fun call(req: Request): String? = runCatching {
-        http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.string() else null }
+        http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body.string() else null }
     }.getOrNull()
 
     private fun get(url: String, headers: Map<String, String>): String? =
@@ -264,7 +306,7 @@ object SpotifyCanvasProvider {
         val req = Request.Builder().url(PlayerOrigin).header("User-Agent", UA).build()
         runCatching {
             http.newCall(req).execute().use { r ->
-                val html = r.body?.string().orEmpty()
+                val html = r.body.string()
                 deviceId = r.headers("Set-Cookie")
                     .firstNotNullOfOrNull { Regex("sp_t=([^;]+)").find(it)?.groupValues?.get(1) }
                     ?: UUID.randomUUID().toString()
@@ -447,7 +489,7 @@ object SpotifyCanvasProvider {
             .header("User-Agent", APP_UA)
             .build()
         val bytes = runCatching {
-            http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body?.bytes() else null }
+            http.newCall(req).execute().use { r -> if (r.isSuccessful) r.body.bytes() else null }
         }.getOrNull() ?: return null
         // not worth decoding the whole reply, we only need the mp4 link in it
         return Regex("https://[^\"'\\s\\u0000-\\u001F]+\\.cnvs\\.mp4").find(String(bytes, Charsets.ISO_8859_1))?.value

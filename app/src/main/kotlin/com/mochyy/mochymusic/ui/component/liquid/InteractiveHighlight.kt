@@ -3,8 +3,8 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * The tracking highlight under a finger on a liquid-glass surface, ported
- * from the AndroidLiquidGlass catalog (github.com/guozhiqiang123/
- * AndroidLiquidGlass, the Kyant0/backdrop fork's app module — Apache-2.0):
+ * from the AndroidGlass catalog (github.com/guozhiqiang123/
+ * AndroidGlass, the Kyant0/backdrop fork's app module — Apache-2.0):
  * an AGSL radial shader that follows the touch and brightens toward it,
  * drawn additively over the glass so it reads as the light the finger
  * gathers.

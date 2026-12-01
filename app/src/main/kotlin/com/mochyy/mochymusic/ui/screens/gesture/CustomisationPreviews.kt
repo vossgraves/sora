@@ -3,6 +3,8 @@
 package com.mochyy.mochymusic.ui.screens.gesture
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -163,6 +165,67 @@ internal fun PlayerStylePreview(style: PlayerStyle) {
             Bar(86.dp, 9.dp)
             Bar(64.dp, 7.dp, BoneDim)
             Bar(92.dp, 7.dp, BoneDim)
+        }
+        // a rounded cover in a soft glow, the title and a glass pill of buttons under it
+        PlayerStyle.HALO -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize().padding(top = 14.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(92.dp).background(BoneDim, CircleShape)) {
+                Box(Modifier.size(70.dp).background(ArtFill, RoundedCornerShape(12.dp)))
+            }
+            Spacer(Modifier.height(8.dp))
+            Bar(70.dp, 7.dp)
+            Spacer(Modifier.height(5.dp))
+            Bar(46.dp, 5.dp, BoneDim)
+            Spacer(Modifier.height(8.dp))
+            Bar(76.dp, 16.dp, BoneDim)
+        }
+        PlayerStyle.AURORA -> Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Box(Modifier.size(90.dp).offset((-18).dp, (-10).dp).background(ArtFill, CircleShape, alpha = 0.55f))
+            Box(Modifier.size(80.dp).align(Alignment.BottomEnd).offset(16.dp, 12.dp).background(BoneDim, CircleShape))
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxSize().padding(top = 18.dp),
+            ) {
+                Box(Modifier.size(78.dp).background(ArtFill, RoundedCornerShape(16.dp)))
+                Spacer(Modifier.height(10.dp))
+                Bar(66.dp, 7.dp)
+                Spacer(Modifier.height(10.dp))
+                Box(Modifier.size(26.dp).background(Bone, CircleShape))
+            }
+        }
+        PlayerStyle.PULSE -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+        ) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.size(88.dp).border(3.dp, BoneDim, CircleShape)) {
+                Box(Modifier.size(66.dp).background(ArtFill, RoundedCornerShape(14.dp)))
+            }
+            Bar(60.dp, 6.dp)
+            Bar(PreviewWidth - 44.dp, 2.5.dp, BoneDim)
+        }
+        // black, centred: a small cover, the title and one line
+        PlayerStyle.PAPER -> Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterVertically),
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+        ) {
+            Box(Modifier.size(64.dp).background(ArtFill, RoundedCornerShape(3.dp)))
+            Bar(66.dp, 7.dp)
+            Bar(PreviewWidth - 40.dp, 2.5.dp, Bone)
+            Bar(54.dp, 6.dp, BoneDim)
+        }
+        // one column flush left: cover, title, line, a lyric
+        PlayerStyle.STACK -> Column(
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+            modifier = Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = 16.dp),
+        ) {
+            Box(Modifier.size(72.dp).background(ArtFill, RoundedCornerShape(8.dp)))
+            Bar(76.dp, 8.dp)
+            Bar(PreviewWidth - 36.dp, 2.5.dp, Bone)
+            Bar(90.dp, 7.dp, BoneDim)
         }
         else -> Column(Modifier.fillMaxSize()) {
             if (style == PlayerStyle.TURNTABLE) {

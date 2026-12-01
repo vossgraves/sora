@@ -3,8 +3,8 @@
  * GPL-3.0 License | Contributors: see git history
  *
  * A drag detector that reports every event including the one that only
- * pressed (a zero-length drag), ported from the AndroidLiquidGlass catalog
- * (github.com/guozhiqiang123/AndroidLiquidGlass, the Kyant0/backdrop fork's
+ * pressed (a zero-length drag), ported from the AndroidGlass catalog
+ * (github.com/guozhiqiang123/AndroidGlass, the Kyant0/backdrop fork's
  * app module — Apache-2.0). The liquid controls want the press itself, so
  * their lens can lift under the finger before any movement happens.
  */

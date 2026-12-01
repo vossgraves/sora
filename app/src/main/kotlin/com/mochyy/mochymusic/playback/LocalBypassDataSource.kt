@@ -13,6 +13,7 @@ import androidx.media3.datasource.TransferListener
 class LocalBypassDataSource(
     private val local: DataSource,
     private val cached: DataSource,
+    private val telegram: DataSource? = null,
 ) : DataSource {
 
     private var opened: DataSource? = null
@@ -20,10 +21,15 @@ class LocalBypassDataSource(
     override fun addTransferListener(transferListener: TransferListener) {
         local.addTransferListener(transferListener)
         cached.addTransferListener(transferListener)
+        telegram?.addTransferListener(transferListener)
     }
 
     override fun open(dataSpec: DataSpec): Long {
-        val source = if (isOnPhone(dataSpec.uri)) local else cached
+        val source = when {
+            telegram != null && isTelegram(dataSpec.uri) -> telegram
+            isOnPhone(dataSpec.uri) -> local
+            else -> cached
+        }
         opened = source
         return source.open(dataSpec)
     }
@@ -46,11 +52,16 @@ class LocalBypassDataSource(
     class Factory(
         private val local: DataSource.Factory,
         private val cached: DataSource.Factory,
+        private val telegram: DataSource.Factory? = null,
     ) : DataSource.Factory {
-        override fun createDataSource(): DataSource = LocalBypassDataSource(local.createDataSource(), cached.createDataSource())
+        override fun createDataSource(): DataSource =
+            LocalBypassDataSource(local.createDataSource(), cached.createDataSource(), telegram?.createDataSource())
     }
 
     companion object {
+        /** a channel's audio is read through TDLib, which downloads it itself; it never goes near the http caches */
+        fun isTelegram(uri: Uri): Boolean = uri.scheme?.lowercase() == "telegram"
+
         // a picked file, a folder's song or a shared copy: caching them only made a second copy of the user's music
         fun isOnPhone(uri: Uri): Boolean = when (uri.scheme) {
             "content", "file", "android.resource", "asset" -> true

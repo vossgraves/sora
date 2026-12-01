@@ -295,6 +295,7 @@ internal fun PosterPlayerStyle(actions: StyleActions, modifier: Modifier, previe
                             width = w,
                             height = h,
                             animate = false,
+                            warp = !preview,
                             timeProvider = backgroundClock,
                             modifier = Modifier.fillMaxSize(),
                         )

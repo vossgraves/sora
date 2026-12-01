@@ -1646,6 +1646,10 @@ class ListenTogetherManager(
      * Create a new room
      */
     fun createRoom(username: String) {
+        if (!listenTogetherAllowed(com.mochyy.mochymusic.muzo.MuzoSession.token(context))) {
+            Log.w(TAG, "Create room refused: Muzo is signed out")
+            return
+        }
         Log.d(TAG, "Creating room with username: $username")
         client.createRoom(username)
     }
@@ -1655,6 +1659,10 @@ class ListenTogetherManager(
      * still pending.
      */
     fun joinRoom(roomCode: String, username: String): Boolean {
+        if (!listenTogetherAllowed(com.mochyy.mochymusic.muzo.MuzoSession.token(context))) {
+            Log.w(TAG, "Join room refused: Muzo is signed out")
+            return false
+        }
         Log.d(TAG, "Joining room $roomCode as $username")
         return client.joinRoom(roomCode, username)
     }
