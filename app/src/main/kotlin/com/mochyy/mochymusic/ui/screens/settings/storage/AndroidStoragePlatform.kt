@@ -158,6 +158,18 @@ class AndroidStoragePlatform(
 
     override fun clearExport() = exporter.clear()
 
+    override suspend fun sdCards(): List<StoragePlaceInfo> = withContext(Dispatchers.IO) {
+        StoragePlaces.sdCards(context).map { it.toInfo() }
+    }
+
+    override fun exportToFolder(root: String, choice: ExportChoice) {
+        exporter.startToFolder(File(root), AppExportChoice(choice.layout.toApp(), choice.covers, choice.lyrics))
+    }
+
+    override suspend fun clearLyricsCache() {
+        database.clearLyrics()
+    }
+
     override suspend fun canvasGifStats(): CanvasGifStats = withContext(Dispatchers.IO) {
         com.mochyy.mochymusic.discord.CanvasGifStore.stats(context).let { CanvasGifStats(it.bytes, it.count) }
     }

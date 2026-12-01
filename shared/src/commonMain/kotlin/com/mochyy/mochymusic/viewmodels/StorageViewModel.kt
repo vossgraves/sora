@@ -85,6 +85,12 @@ class StorageViewModel(
 
     fun clearExport() = platform.clearExport()
 
+    suspend fun sdCards(): List<StoragePlaceInfo> = withContext(ioDispatcher) { platform.sdCards() }
+
+    fun exportToFolder(root: String, choice: ExportChoice) = platform.exportToFolder(root, choice)
+
+    fun clearLyricsCache() = runBusy { platform.clearLyricsCache() }
+
     private fun runBusy(block: suspend () -> Unit) {
         if (_busy.value) return
         _busy.value = true

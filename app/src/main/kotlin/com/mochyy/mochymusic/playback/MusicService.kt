@@ -330,12 +330,6 @@ class MusicService :
     MediaLibraryService(),
     Player.Listener,
     PlaybackStatsListener.Callback {
-    override fun onIsPlayingChanged(isPlaying: Boolean) {
-        // the CPU wake lock follows playback; the setting is read inside so a
-        // change under it is picked up on the next transition (Neiro's shape)
-        updatePlaybackWakeLock()
-    }
-
     @Inject
     lateinit var database: MusicDatabase
 
@@ -3211,10 +3205,11 @@ class MusicService :
     private var previousMediaItemIndex = C.INDEX_UNSET
 
     private val sponsorBlock by lazy { SponsorBlockSkipper(this) }
-    private val cpuWake by lazy { CpuWakeHold(this).also { it.attach(scope) } }
 
     override fun onIsPlayingChanged(isPlaying: Boolean) {
-        cpuWake.onPlayingChanged(isPlaying)
+        // the CPU wake lock follows playback; the setting is read inside so a
+        // change under it is picked up on the next transition (Neiro's shape)
+        updatePlaybackWakeLock()
         // starting asks for the next songs' lyrics; pausing stops a preload still running
         scheduleLyricsPreload()
     }
@@ -4916,7 +4911,6 @@ class MusicService :
         scope.cancel()
 
         sponsorBlock.cancel()
-        cpuWake.release()
         player.release()
         super.onDestroy()
     }

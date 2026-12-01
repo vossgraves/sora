@@ -31,7 +31,6 @@ import com.mochyy.mochymusic.di.ApplicationScope
 import com.mochyy.mochymusic.i18n.AppLanguage
 import com.mochyy.mochymusic.lyrics.JapaneseLanguagePackManager
 import com.mochyy.mochymusic.extensions.toEnum
-import com.mochyy.mochymusic.utils.CrashLogTree
 import com.mochyy.mochymusic.utils.CrashReporter
 import com.mochyy.mochymusic.utils.PreferencesCache
 import com.mochyy.mochymusic.utils.cipher.CipherDeobfuscator
@@ -104,19 +103,16 @@ class App : Application(), SingletonImageLoader.Factory {
         PreferencesCache.start(dataStore, applicationScope)
         // shared ViewModels: Hilt's database and the sealed store, never a second of either
         com.mochyy.mochymusic.di.startMochyKoin(database = { internalDatabase }, preferences = { dataStore })
-        // and the artist pages, which only Android can read through innertube's YouTube facade
         com.mochyy.mochymusic.di.loadAndroidKoin(this)
-        // the modules view model, over Hilt's one module registry and catalog
         com.mochyy.mochymusic.di.koin.loadModulesKoin(this)
-        // the Android side of the shared storage, backup and scrobbling pages
         com.mochyy.mochymusic.di.koin.loadStorageKoin(this)
-        // the import and sync settings' platform half, over Hilt's own services
         com.mochyy.mochymusic.di.koin.startImportSyncKoin(this)
         if (BuildConfig.COMPACT_APK) {
             JapaneseLanguagePackManager.initialize(this)
             ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
                 override fun onStart(owner: LifecycleOwner) = JapaneseLanguagePackManager.onForeground()
             })
+        }
         applicationScope.launch(Dispatchers.IO) { com.mochyy.mochymusic.utils.CrashReporter.exportPending(this@App) }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
             applicationScope.launch(Dispatchers.Default) {
@@ -146,16 +142,18 @@ class App : Application(), SingletonImageLoader.Factory {
         }
 
         applicationScope.launch(Dispatchers.IO) {
-            // the ai translator's model used to be shared by openrouter and custom: a custom setup keeps its model, once
+            // the plain 5 s crossfade used to be the default and onboarding's pick, and it never mixed a thing: anyone left on it moves to crossmix once
             try {
-                dataStore.edit { com.mochyy.mochymusic.constants.AiTranslatorConfig.migrateLegacyCustomModel(it) }
+                if (dataStore.data.first()[CrossmixDefaultMovedKey] != true) {
+                    dataStore.edit { prefs ->
+                        if (prefs[CrossmixModeKey] == CrossmixMode.AUTO_CROSSFADE.name) prefs[CrossmixModeKey] = CrossmixMode.CROSSMIX.name
+                        prefs[CrossmixDefaultMovedKey] = true
+                    }
+                }
             } catch (e: Exception) {
                 reportException(e)
             }
         }
-
-        // the plain crossfade (AUTO_CROSSFADE) is a choice, not a leftover: nobody is moved off it to Crossmix,
-        // which analyses every song and costs more battery. Those already moved by an earlier version stay where they are.
 
         applicationScope.launch(Dispatchers.IO) {
             // lyrics saved by older versions are cleared once, the first time 7.1.0 runs, so every
@@ -256,6 +254,9 @@ class App : Application(), SingletonImageLoader.Factory {
 
         // before anything asks youtube, so the first requests already go through the proxy and
         // resolve through the Internet page's DoH choice
+        com.mochyy.mochymusic.utils.AppDns.configure(settings)
+        YouTube.dns = okhttp3.Dns { host -> com.mochyy.mochymusic.utils.AppDns.current.lookup(host) }
+        com.mochyy.mochymusic.utils.NetMetered.start(this)
         com.mochyy.mochymusic.utils.AppDns.configure(settings)
         YouTube.dns = okhttp3.Dns { host -> com.mochyy.mochymusic.utils.AppDns.current.lookup(host) }
         com.mochyy.mochymusic.utils.NetMetered.start(this)

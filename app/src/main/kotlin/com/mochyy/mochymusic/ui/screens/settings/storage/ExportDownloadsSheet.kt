@@ -41,8 +41,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mochyy.mochymusic.R
-import com.mochyy.mochymusic.playback.StoragePlace
 import com.mochyy.mochymusic.viewmodels.ExportChoice
+import com.mochyy.mochymusic.viewmodels.StoragePlaceInfo
 import com.mochyy.mochymusic.viewmodels.ExportLayout
 import com.mochyy.mochymusic.viewmodels.ExportStep
 import com.mochyy.mochymusic.ui.component.AppSwitch
@@ -59,9 +59,9 @@ private class ExportOptions {
     var layout by mutableStateOf(ExportLayout.Playlists)
     var covers by mutableStateOf(true)
     var lyrics by mutableStateOf(true)
-    var sdCards by mutableStateOf<List<StoragePlace>>(emptyList())
+    var sdCards by mutableStateOf<List<StoragePlaceInfo>>(emptyList())
     // non-null when exporting directly to a detected SD card; null opens the folder picker
-    var targetCard by mutableStateOf<StoragePlace?>(null)
+    var targetCard by mutableStateOf<StoragePlaceInfo?>(null)
 
     fun choice() = ExportChoice(layout, covers, lyrics)
 }

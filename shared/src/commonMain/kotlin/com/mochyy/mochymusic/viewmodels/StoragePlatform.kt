@@ -102,6 +102,15 @@ interface StoragePlatform {
     fun clearMoveFailure()
 
     fun export(tree: String, choice: ExportChoice)
+
+    /** mounted SD cards a song export can go to with no extra permission; none where there are no cards */
+    suspend fun sdCards(): List<StoragePlaceInfo> = emptyList()
+
+    /** an export straight into a detected card's folder, instead of through the folder picker */
+    fun exportToFolder(root: String, choice: ExportChoice) {}
+
+    /** every saved lyric, gone; they come back the next time each song plays */
+    suspend fun clearLyricsCache() {}
     fun clearExport()
 
     suspend fun canvasGifStats(): CanvasGifStats

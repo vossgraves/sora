@@ -2256,7 +2256,7 @@ private fun FlamingoArtistPickerSheet(
                                         name = dbEntity?.name ?: nameById[artistId].orEmpty(),
                                         thumbnailUrl = fetched,
                                         channelId = dbEntity?.channelId,
-                                        lastUpdateTime = dbEntity?.lastUpdateTime ?: LocalDateTime.now(),
+                                        lastUpdateTime = dbEntity?.lastUpdateTime ?: com.mochyy.mochymusic.db.nowLocal(),
                                         bookmarkedAt = dbEntity?.bookmarkedAt,
                                         blockedAt = dbEntity?.blockedAt,
                                         isLocal = dbEntity?.isLocal ?: false,
